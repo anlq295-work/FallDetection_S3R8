@@ -12,24 +12,31 @@
 | LD2410B TX | GPIO18 / Serial2 RX | TX radar → RX ESP32 |
 | LD2410B RX | GPIO17 / Serial2 TX | RX radar ← TX ESP32 |
 | Module touch OUT | GPIO7 | Active HIGH; VCC 3.3V, GND chung |
+| Đo áp Pin 4S (`VBAT_ADC`) | GPIO1 (ADC1_CH0) | Cầu phân áp `R12 = 100kΩ 1%` / `R13 = 20kΩ 1%` (tỷ lệ `1/6`: `16.8V → 2.80V`), lọc `C16 = 100nF` + Zener `D6 = 3.3V` |
+| USB Native (Flash / JTAG) | GPIO19 (D-), GPIO20 (D+) | Cổng USB Type-C `J2` (qua trở nối tiếp `R9/R10 = 22Ω`) |
 
-## Cấp nguồn ngoài
+## Kiến trúc Nguồn Auto-UPS 4S & Sạc Type-C Hàn Trực Tiếp trên PCB
 
 ```text
-Nguồn 5V ổn định, tối thiểu 2A
-  +5V  -> chân 5V/VBUS ESP32-S3
-  GND  -> GND ESP32-S3
-  +5V  -> VCC WS2812B và LD2410B
-  GND  -> GND WS2812B, LD2410B, PIR, VL53L1X và ESP32
+[Cáp USB Type-C 5V/3A] ──► Cổng Type-C trên module sạc CN3304 4S1A (18x39mm, đặt sát mép trên PCB)
+                             ├──► J11 (VIN / GND) ──► /+5V_DC_IN ──┬──► Diode D4 (SS54) ──► Rail +5V hệ thống
+                             │                                     └──► Cực Gate P-MOSFET Q1 (AO3401A) [Ngắt xả pin khi có 5V]
+                             └──► J12 (BAT+ / GND) ──► /+VBAT_4S ◄──► Domino J10 (Pin 4S 14.8V-16.8V có BMS)
+                                                           │
+                                                           └──► Tụ C15 (100uF/25V) ──► J13 (IN+/IN-) [Module Buck 5V 3A 18x13mm]
+                                                                                          │
+                                                           Rail +5V ◄── Diode D5 (SS54) ◄── Q1 (AO3401A) ◄── J14 (VO+/VO-)
 ```
 
-- Không cấp nguồn ngoài vào chân `3V3`.
-- Không đưa điện áp cao hơn 5V vào chân `5V/VBUS`.
-- Tất cả module phải dùng chung GND.
-- WS2812B 24 bóng có thể tạo dòng khởi động lớn; nên đặt tụ 470–1000 µF gần dải LED.
-- Nếu LED sáng toàn bộ, nguồn 5V nên có dự phòng dòng ít nhất 2A, tốt hơn là 3A.
-- GPIO5 chỉ điều khiển ngõ vào mạch driver buzzer; không cấp buzzer 5V trực tiếp từ GPIO.
-- Không nối OUT module touch vào GPIO0; GPIO0 là chân BOOT và có thể làm ESP32 vào chế độ download khi chạm lúc khởi động.
+- **Chế độ cắm sạc (qua cổng Type-C của module CN3304 ở mép trên bo)**:
+  - Nguồn 5V từ cổng Type-C của CN3304 vừa cấp cho mạch Boost sạc khối pin 4S qua `J12` (`16.8V / 1A`), vừa xuất qua 2 pad góc trên `J11` (`/+5V_DC_IN`) đi qua diode Schottky `D4` để nuôi trực tiếp toàn bộ hệ thống (`+5V` và `U2 AMS1117-3.3`).
+  - Đồng thời `/+5V_DC_IN` đẩy cực Gate của P-MOSFET `Q1 (AO3401A)` lên mức cao, khóa hoàn toàn nhánh xả từ module `Buck 5V 3A (J14)`, giúp pin 4S không bị vừa sạc vừa xả.
+- **Chế độ mất điện / rút cáp sạc (Auto-UPS 0ms)**:
+  - Khi rút cáp Type-C khỏi module CN3304, `/+5V_DC_IN` về `0V` qua trở xả `R14 (10kΩ)`, P-MOSFET `Q1` tự động dẫn bão hòa, chuyển sang lấy nguồn 5V từ module `Buck 5V 3A (J13 → J14)` nuôi hệ thống liên tục không gián đoạn.
+- **Lưu ý bắt buộc khi lắp ráp**:
+  1. **Chỉnh áp module Buck 5V 3A (`18×13 mm`) trước khi hàn xuống `J13/J14`**: Cấp áp `15V–16V` rời bên ngoài và chỉnh biến trở (hoặc hàn cầu jump `5V` mặt dưới module Buck) để đo xác nhận áp ra chuẩn **`5.0V – 5.1V`** trước khi hàn cố định lên PCB.
+  2. Không cấp nguồn ngoài vào chân `3V3`.
+  3. WS2812B 24 bóng có tụ đệm `C4 (470µF/16V)` sát header `J8` và đầu vào `+5V` có tụ chính `C1 (1000µF/16V)`; nên dùng củ sạc USB `5V / 3A` khi vừa sạc pin vừa chạy toàn tải.
 
 ## Vì sao USB-UART chạy nhưng nguồn ngoài mất BLE?
 

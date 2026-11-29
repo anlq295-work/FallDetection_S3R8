@@ -22,6 +22,7 @@ SensorManager::SensorManager()
     radarBaudRate(256000), lastBaudSwitchTime(0), radarBaudLocked(false),
     floorThresholdMm(FLOOR_HEIGHT_DEFAULT_MM),
     floorStartTime(0), isCurrentlyAtFloor(false),
+    batteryVoltageV(0.0f), batteryPercent(0), batteryLowWarning(false), lastBatteryReadTime(0),
     windowBuffer(nullptr), bufferHead(0), sampleCount(0) {
   memset(tofDistances, 0, sizeof(tofDistances));
   memset(tofHistory, 0, sizeof(tofHistory));
@@ -166,7 +167,62 @@ bool SensorManager::init() {
   configureRadarLD2410();
   lastRadarFrameTime = millis();
 
+  // 5. Khoi dong kenh ADC do dien ap Pin 4S (GPIO1 - ADC1_CH0, suy hao 11dB doc toi ~3.1V)
+  pinMode(PIN_VBAT_ADC, INPUT);
+  analogReadResolution(12);
+  analogSetPinAttenuation(PIN_VBAT_ADC, ADC_11db);
+  updateBattery();
+  Serial.printf("[SENSORS] Khoi dong ADC Pin 4S (GPIO%d): %.2fV (%u%%)\n",
+                PIN_VBAT_ADC, batteryVoltageV, batteryPercent);
+
   return true;
+}
+
+void SensorManager::updateBattery() {
+  uint32_t sumMv = 0;
+  for (int i = 0; i < 8; i++) {
+    sumMv += analogReadMilliVolts(PIN_VBAT_ADC);
+  }
+  float adcMv = (float)sumMv / 8.0f;
+
+  // Neu chan ADC de trong (< 300mV tuong duong < 1.8V tren cong 4S), coi nhu chua ket noi pin 4S
+  if (adcMv < 300.0f) {
+    batteryVoltageV = 0.0f;
+    batteryPercent = 0;
+    batteryLowWarning = false;
+    return;
+  }
+
+  float instantV = (adcMv / 1000.0f) * VBAT_DIVIDER_RATIO;
+  if (batteryVoltageV < 1.0f) {
+    batteryVoltageV = instantV;
+  } else {
+    batteryVoltageV = 0.8f * batteryVoltageV + 0.2f * instantV;
+  }
+
+  // Noi suy phi tuyen theo dac tuyen xa Pin Li-ion 4S (12.0V -> 16.8V)
+  float pct = 0.0f;
+  if (batteryVoltageV >= VBAT_4S_FULL_V) {
+    pct = 100.0f;
+  } else if (batteryVoltageV >= 15.2f) {
+    pct = 75.0f + (batteryVoltageV - 15.2f) / (VBAT_4S_FULL_V - 15.2f) * 25.0f;
+  } else if (batteryVoltageV >= 14.4f) {
+    pct = 40.0f + (batteryVoltageV - 14.4f) / (15.2f - 14.4f) * 35.0f;
+  } else if (batteryVoltageV >= VBAT_4S_LOW_WARN_V) {
+    pct = 10.0f + (batteryVoltageV - VBAT_4S_LOW_WARN_V) / (14.4f - VBAT_4S_LOW_WARN_V) * 30.0f;
+  } else if (batteryVoltageV > VBAT_4S_CUTOFF_V) {
+    pct = (batteryVoltageV - VBAT_4S_CUTOFF_V) / (VBAT_4S_LOW_WARN_V - VBAT_4S_CUTOFF_V) * 10.0f;
+  } else {
+    pct = 0.0f;
+  }
+  batteryPercent = (uint8_t)(pct + 0.5f);
+
+  // Hysteresis 0.2V chong nhay canh bao pin yeu
+  if (batteryVoltageV >= 8.0f && batteryVoltageV <= VBAT_4S_LOW_WARN_V) {
+    batteryLowWarning = true;
+  } else if (batteryVoltageV >= (VBAT_4S_LOW_WARN_V + 0.25f) || batteryVoltageV < 8.0f) {
+    batteryLowWarning = false;
+  }
 }
 
 void SensorManager::processRadarPayload(uint8_t* payload, uint16_t len) {
@@ -338,6 +394,12 @@ void SensorManager::update() {
 
   // 2. Parse du lieu Radar LD2410
   parseRadarStream();
+
+  // 2b. Cap nhat dien ap Pin 4S moi 500ms (2 Hz)
+  if (millis() - lastBatteryReadTime >= 500) {
+    lastBatteryReadTime = millis();
+    updateBattery();
+  }
 
   // 3. Trang thai PIR AM312
 #if ENABLE_PIR_SENSOR

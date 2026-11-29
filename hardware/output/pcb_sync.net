@@ -1,8 +1,8 @@
 (export
 	(version "E")
 	(design
-		(source "D:\\FallDetection_S3R8\\hardware\\FallDetection_S3R8.kicad_sch")
-		(date "2026-11-27T11:00:34")
+		(source "E:\\FallDetection_S3R8\\hardware\\FallDetection_S3R8.kicad_sch")
+		(date "2026-11-27T20:33:18")
 		(tool "Eeschema 10.0.8")
 		(sheet
 			(number "1")
@@ -16,7 +16,7 @@
 				(source "FallDetection_S3R8.kicad_sch")
 				(comment
 					(number "1")
-					(value "ESP32-S3-N16R8 v1.0 SMD Mainboard | 5V/5A DC + CN3304 4S1A + 5V/3A Buck Auto-UPS + AMS1117-3.3")
+					(value "ESP32-S3-N16R8 v1.0 SMD Mainboard | CN3304 Type-C 5V/4S1A Top-Edge + 5V/3A Buck Auto-UPS + AMS1117-3.3")
 				)
 				(comment
 					(number "2")
@@ -24,7 +24,7 @@
 				)
 				(comment
 					(number "3")
-					(value "4S BMS Terminal (J10) + AO3401A/SS54 Auto-UPS + GPIO1 4S Battery ADC (100k/20k + 3.3V Zener)")
+					(value "Direct-Solder CN3304 4S Charger (J11/J12) & Buck 5V 3A (J13/J14) + AO3401A Auto-UPS + GPIO1 4S ADC")
 				)
 				(comment
 					(number "4")
@@ -1243,60 +1243,6 @@
 			)
 		)
 		(comp
-			(ref "F1")
-			(value "5A_PTC")
-			(footprint "Fuse:Fuse_1812_4532Metric")
-			(fields
-				(field
-					(name "Footprint") "Fuse:Fuse_1812_4532Metric")
-				(field
-					(name "Datasheet")
-				)
-				(field
-					(name "Description")
-				)
-			)
-			(libsource
-				(lib "Device")
-				(part "Polyfuse")
-				(description "Resettable fuse, polymeric positive temperature coefficient")
-			)
-			(property
-				(name "Sheetname")
-				(value "FallDetection_S3R8")
-			)
-			(property
-				(name "Sheetfile")
-				(value "FallDetection_S3R8.kicad_sch")
-			)
-			(property
-				(name "ki_keywords")
-				(value "resettable fuse PTC PPTC polyfuse polyswitch")
-			)
-			(property
-				(name "ki_fp_filters")
-				(value "*polyfuse* *PTC*")
-			)
-			(sheetpath
-				(names "/")
-				(tstamps "/")
-			)
-			(tstamps "0c8d66ab-129f-453e-9f68-60e8818288ca")
-			(units
-				(unit
-					(name "A")
-					(pins
-						(pin
-							(num "1")
-						)
-						(pin
-							(num "2")
-						)
-					)
-				)
-			)
-		)
-		(comp
 			(ref "H1")
 			(value "M3_MOUNT")
 			(footprint "MountingHole:MountingHole_3.2mm_M3")
@@ -1481,60 +1427,6 @@
 				(unit
 					(name "A")
 					(pins)
-				)
-			)
-		)
-		(comp
-			(ref "J1")
-			(value "DC_5V_5A")
-			(footprint "Connector_BarrelJack:BarrelJack_CUI_PJ-102AH_Horizontal")
-			(fields
-				(field
-					(name "Footprint") "Connector_BarrelJack:BarrelJack_CUI_PJ-102AH_Horizontal")
-				(field
-					(name "Datasheet")
-				)
-				(field
-					(name "Description")
-				)
-			)
-			(libsource
-				(lib "Connector")
-				(part "Barrel_Jack")
-				(description "DC Barrel Jack")
-			)
-			(property
-				(name "Sheetname")
-				(value "FallDetection_S3R8")
-			)
-			(property
-				(name "Sheetfile")
-				(value "FallDetection_S3R8.kicad_sch")
-			)
-			(property
-				(name "ki_keywords")
-				(value "DC power barrel jack connector")
-			)
-			(property
-				(name "ki_fp_filters")
-				(value "BarrelJack*")
-			)
-			(sheetpath
-				(names "/")
-				(tstamps "/")
-			)
-			(tstamps "35791426-595d-4412-a1a3-9f06ac7182ee")
-			(units
-				(unit
-					(name "A")
-					(pins
-						(pin
-							(num "1")
-						)
-						(pin
-							(num "2")
-						)
-					)
 				)
 			)
 		)
@@ -2050,7 +1942,7 @@
 		)
 		(comp
 			(ref "J11")
-			(value "CN3304_IN_2P")
+			(value "CN3304_VIN_PADS")
 			(footprint "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical")
 			(datasheet "~")
 			(fields
@@ -2104,7 +1996,7 @@
 		)
 		(comp
 			(ref "J12")
-			(value "CN3304_BAT_2P")
+			(value "CN3304_BAT_PADS")
 			(footprint "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical")
 			(datasheet "~")
 			(fields
@@ -2158,7 +2050,7 @@
 		)
 		(comp
 			(ref "J13")
-			(value "BUCK_IN_2P")
+			(value "BUCK_IN_PADS")
 			(footprint "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical")
 			(datasheet "~")
 			(fields
@@ -2212,7 +2104,7 @@
 		)
 		(comp
 			(ref "J14")
-			(value "BUCK_OUT_5V_2P")
+			(value "BUCK_OUT_PADS")
 			(footprint "Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical")
 			(datasheet "~")
 			(fields
@@ -3524,40 +3416,6 @@
 		)
 		(libpart
 			(lib "Connector")
-			(part "Barrel_Jack")
-			(description "DC Barrel Jack")
-			(footprints
-				(fp "BarrelJack*")
-			)
-			(fields
-				(field
-					(name "Reference") "J")
-				(field
-					(name "Value") "Barrel_Jack")
-				(field
-					(name "Footprint")
-				)
-				(field
-					(name "Datasheet")
-				)
-				(field
-					(name "Description") "DC Barrel Jack")
-			)
-			(pins
-				(pin
-					(num "1")
-					(name "")
-					(type "passive")
-				)
-				(pin
-					(num "2")
-					(name "")
-					(type "passive")
-				)
-			)
-		)
-		(libpart
-			(lib "Connector")
 			(part "USB_C_Receptacle_USB2.0_16P")
 			(description "USB 2.0-only 16P Type-C Receptacle connector")
 			(docs "https://www.usb.org/sites/default/files/documents/usb_type-c.zip")
@@ -4054,41 +3912,6 @@
 				(pin
 					(num "2")
 					(name "A")
-					(type "passive")
-				)
-			)
-		)
-		(libpart
-			(lib "Device")
-			(part "Polyfuse")
-			(description "Resettable fuse, polymeric positive temperature coefficient")
-			(footprints
-				(fp "*polyfuse*")
-				(fp "*PTC*")
-			)
-			(fields
-				(field
-					(name "Reference") "F")
-				(field
-					(name "Value") "Polyfuse")
-				(field
-					(name "Footprint")
-				)
-				(field
-					(name "Datasheet")
-				)
-				(field
-					(name "Description") "Resettable fuse, polymeric positive temperature coefficient")
-			)
-			(pins
-				(pin
-					(num "1")
-					(name "")
-					(type "passive")
-				)
-				(pin
-					(num "2")
-					(name "")
 					(type "passive")
 				)
 			)
@@ -4736,11 +4559,6 @@
 				(pintype "passive")
 			)
 			(node
-				(ref "F1")
-				(pin "2")
-				(pintype "passive")
-			)
-			(node
 				(ref "J11")
 				(pin "1")
 				(pinfunction "Pin_1_1")
@@ -5162,11 +4980,6 @@
 				(pintype "passive")
 			)
 			(node
-				(ref "J1")
-				(pin "2")
-				(pintype "passive")
-			)
-			(node
 				(ref "J10")
 				(pin "2")
 				(pinfunction "Pin_2_2")
@@ -5400,21 +5213,6 @@
 		)
 		(net
 			(code "24")
-			(name "Net-(F1-Pad1)")
-			(class "Default")
-			(node
-				(ref "F1")
-				(pin "1")
-				(pintype "passive")
-			)
-			(node
-				(ref "J1")
-				(pin "1")
-				(pintype "passive")
-			)
-		)
-		(net
-			(code "25")
 			(name "Net-(J2-CC1)")
 			(class "Default")
 			(node
@@ -5430,7 +5228,7 @@
 			)
 		)
 		(net
-			(code "26")
+			(code "25")
 			(name "Net-(J2-CC2)")
 			(class "Default")
 			(node
@@ -5446,7 +5244,7 @@
 			)
 		)
 		(net
-			(code "27")
+			(code "26")
 			(name "Net-(J2-D+-PadA6)")
 			(class "Default")
 			(node
@@ -5468,7 +5266,7 @@
 			)
 		)
 		(net
-			(code "28")
+			(code "27")
 			(name "Net-(J2-D--PadA7)")
 			(class "Default")
 			(node
@@ -5490,7 +5288,7 @@
 			)
 		)
 		(net
-			(code "29")
+			(code "28")
 			(name "Net-(J9-Pin_2)")
 			(class "Default")
 			(node
@@ -5511,7 +5309,7 @@
 			)
 		)
 		(net
-			(code "30")
+			(code "29")
 			(name "Net-(R2-Pad1)")
 			(class "Default")
 			(node
@@ -5526,7 +5324,7 @@
 			)
 		)
 		(net
-			(code "31")
+			(code "30")
 			(name "unconnected-(J2-SBU1-PadA8)")
 			(class "Default")
 			(node
@@ -5537,7 +5335,7 @@
 			)
 		)
 		(net
-			(code "32")
+			(code "31")
 			(name "unconnected-(J2-SBU2-PadB8)")
 			(class "Default")
 			(node
@@ -5548,7 +5346,7 @@
 			)
 		)
 		(net
-			(code "33")
+			(code "32")
 			(name "unconnected-(J5-Pin_1-Pad1)")
 			(class "Default")
 			(node
@@ -5559,7 +5357,7 @@
 			)
 		)
 		(net
-			(code "34")
+			(code "33")
 			(name "unconnected-(J6-Pin_5-Pad5)")
 			(class "Default")
 			(node
@@ -5570,7 +5368,7 @@
 			)
 		)
 		(net
-			(code "35")
+			(code "34")
 			(name "unconnected-(J6-Pin_6-Pad6)")
 			(class "Default")
 			(node
@@ -5581,7 +5379,7 @@
 			)
 		)
 		(net
-			(code "36")
+			(code "35")
 			(name "unconnected-(U1-IO2-Pad38)")
 			(class "Default")
 			(node
@@ -5592,7 +5390,7 @@
 			)
 		)
 		(net
-			(code "37")
+			(code "36")
 			(name "unconnected-(U1-IO3-Pad15)")
 			(class "Default")
 			(node
@@ -5603,7 +5401,7 @@
 			)
 		)
 		(net
-			(code "38")
+			(code "37")
 			(name "unconnected-(U1-IO10-Pad18)")
 			(class "Default")
 			(node
@@ -5614,7 +5412,7 @@
 			)
 		)
 		(net
-			(code "39")
+			(code "38")
 			(name "unconnected-(U1-IO11-Pad19)")
 			(class "Default")
 			(node
@@ -5625,7 +5423,7 @@
 			)
 		)
 		(net
-			(code "40")
+			(code "39")
 			(name "unconnected-(U1-IO12-Pad20)")
 			(class "Default")
 			(node
@@ -5636,7 +5434,7 @@
 			)
 		)
 		(net
-			(code "41")
+			(code "40")
 			(name "unconnected-(U1-IO13-Pad21)")
 			(class "Default")
 			(node
@@ -5647,7 +5445,7 @@
 			)
 		)
 		(net
-			(code "42")
+			(code "41")
 			(name "unconnected-(U1-IO14-Pad22)")
 			(class "Default")
 			(node
@@ -5658,7 +5456,7 @@
 			)
 		)
 		(net
-			(code "43")
+			(code "42")
 			(name "unconnected-(U1-IO15-Pad8)")
 			(class "Default")
 			(node
@@ -5669,7 +5467,7 @@
 			)
 		)
 		(net
-			(code "44")
+			(code "43")
 			(name "unconnected-(U1-IO16-Pad9)")
 			(class "Default")
 			(node
@@ -5680,7 +5478,7 @@
 			)
 		)
 		(net
-			(code "45")
+			(code "44")
 			(name "unconnected-(U1-IO21-Pad23)")
 			(class "Default")
 			(node
@@ -5691,7 +5489,7 @@
 			)
 		)
 		(net
-			(code "46")
+			(code "45")
 			(name "unconnected-(U1-IO35-Pad28)")
 			(class "Default")
 			(node
@@ -5702,7 +5500,7 @@
 			)
 		)
 		(net
-			(code "47")
+			(code "46")
 			(name "unconnected-(U1-IO36-Pad29)")
 			(class "Default")
 			(node
@@ -5713,7 +5511,7 @@
 			)
 		)
 		(net
-			(code "48")
+			(code "47")
 			(name "unconnected-(U1-IO37-Pad30)")
 			(class "Default")
 			(node
@@ -5724,7 +5522,7 @@
 			)
 		)
 		(net
-			(code "49")
+			(code "48")
 			(name "unconnected-(U1-IO38-Pad31)")
 			(class "Default")
 			(node
@@ -5735,7 +5533,7 @@
 			)
 		)
 		(net
-			(code "50")
+			(code "49")
 			(name "unconnected-(U1-IO39-Pad32)")
 			(class "Default")
 			(node
@@ -5746,7 +5544,7 @@
 			)
 		)
 		(net
-			(code "51")
+			(code "50")
 			(name "unconnected-(U1-IO40-Pad33)")
 			(class "Default")
 			(node
@@ -5757,7 +5555,7 @@
 			)
 		)
 		(net
-			(code "52")
+			(code "51")
 			(name "unconnected-(U1-IO41-Pad34)")
 			(class "Default")
 			(node
@@ -5768,7 +5566,7 @@
 			)
 		)
 		(net
-			(code "53")
+			(code "52")
 			(name "unconnected-(U1-IO42-Pad35)")
 			(class "Default")
 			(node
@@ -5779,7 +5577,7 @@
 			)
 		)
 		(net
-			(code "54")
+			(code "53")
 			(name "unconnected-(U1-IO45-Pad26)")
 			(class "Default")
 			(node
@@ -5790,7 +5588,7 @@
 			)
 		)
 		(net
-			(code "55")
+			(code "54")
 			(name "unconnected-(U1-IO46-Pad16)")
 			(class "Default")
 			(node
@@ -5801,7 +5599,7 @@
 			)
 		)
 		(net
-			(code "56")
+			(code "55")
 			(name "unconnected-(U1-IO47-Pad24)")
 			(class "Default")
 			(node
@@ -5812,7 +5610,7 @@
 			)
 		)
 		(net
-			(code "57")
+			(code "56")
 			(name "unconnected-(U1-IO48-Pad25)")
 			(class "Default")
 			(node
@@ -5823,7 +5621,7 @@
 			)
 		)
 		(net
-			(code "58")
+			(code "57")
 			(name "unconnected-(U1-RXD0-Pad36)")
 			(class "Default")
 			(node
@@ -5834,7 +5632,7 @@
 			)
 		)
 		(net
-			(code "59")
+			(code "58")
 			(name "unconnected-(U1-TXD0-Pad37)")
 			(class "Default")
 			(node

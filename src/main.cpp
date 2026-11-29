@@ -84,6 +84,9 @@ static String buildAlertBotPayloadJson(FallEventType evType, float vel, uint8_t 
   doc["device_id"] = sensorId;
   doc["device_ip"] = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "0.0.0.0";
   doc["uptime_sec"] = (uint32_t)(millis() / 1000);
+  doc["battery_v"] = sensorMgr.getBatteryVoltage();
+  doc["battery_pct"] = sensorMgr.getBatteryPercent();
+  doc["battery_low"] = sensorMgr.isBatteryLow();
   doc["simulated"] = simulated;
 
   // Đính kèm 12 đặc trưng cảm biến & chẩn đoán Edge AI để server Render lưu mẫu tự học (Human-in-the-Loop)
@@ -181,24 +184,28 @@ String getSystemTelemetryJson() {
   String sensorId = WiFi.macAddress();
   sensorId.replace(":", "");
 
-  char telemBuf[384];
+  char telemBuf[448];
   snprintf(telemBuf, sizeof(telemBuf),
-    "{\"sid\":\"%s\",\"st\":\"%s\",\"cls\":\"%s\",\"cf\":%.2f,\"h\":%d,\"m\":%d,\"s\":%d,\"rd\":%d,\"dr\":%.0f,\"pir\":%d,\"ip\":\"%s\",\"rssi\":%d,\"uptime\":%lu,\"hb\":%lu,\"ver\":\"%s\"}",
+    "{\"sid\":\"%s\",\"st\":\"%s\",\"cls\":\"%s\",\"cf\":%.2f,\"h\":%d,\"m\":%d,\"s\":%d,\"rd\":%d,\"dr\":%.0f,\"pir\":%d,\"vbat\":%.2f,\"bp\":%u,\"bl\":%d,\"ip\":\"%s\",\"rssi\":%d,\"uptime\":%lu,\"hb\":%lu,\"ver\":\"%s\"}",
     sensorId.c_str(),
     stateNames[currentState], classNames[lastPredictedClass], lastConfidence,
     h, m, s, (int)sensorMgr.getLatestSample().radar_target_dist_cm, lastFeatures[5],
-    (int)lastPirState, (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString().c_str() : "0.0.0.0",
+    (int)lastPirState, sensorMgr.getBatteryVoltage(), sensorMgr.getBatteryPercent(), (int)sensorMgr.isBatteryLow(),
+    (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString().c_str() : "0.0.0.0",
     (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0, (millis() / 1000), (millis() / 1000), FIRMWARE_VERSION);
   return String(telemBuf);
 }
 
 String getSystemStatusJson() {
-  StaticJsonDocument<512> doc;
+  StaticJsonDocument<640> doc;
   doc["version"] = FIRMWARE_VERSION;
   doc["state"] = currentState;
   doc["ip"] = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : "DISCONNECTED";
   doc["rssi"] = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
   doc["floor_mm"] = configuredFloorMm;
+  doc["battery_v"] = sensorMgr.getBatteryVoltage();
+  doc["battery_pct"] = sensorMgr.getBatteryPercent();
+  doc["battery_low"] = sensorMgr.isBatteryLow();
   doc["buzzer_active_high"] = alertSys.isBuzzerActiveHigh();
   doc["buzzer_muted"] = alertSys.isMuted();
   doc["pir_enabled"] = ENABLE_PIR_SENSOR;
@@ -621,9 +628,10 @@ void handleSerialCommands() {
       alertSys.setMuted(!alertSys.isMuted());
       Serial.printf("[CMD] Trang thai Mute: %s\n", alertSys.isMuted() ? "BAT (Yen lang)" : "TAT (Co coi)");
     } else if (c == 'S' || c == 's') {
-      Serial.printf("[STATUS] State=%d | Pattern=%d | BuzHigh=%d | Muted=%d | PinVal=%d | AI=%s (Thr=%.2f)\n",
+      Serial.printf("[STATUS] State=%d | Pattern=%d | BuzHigh=%d | Muted=%d | PinVal=%d | VBAT=%.2fV (%u%%, Low=%d) | AI=%s (Thr=%.2f)\n",
                     currentState, alertSys.getCurrentPattern(), alertSys.isBuzzerActiveHigh(),
                     alertSys.isMuted(), digitalRead(PIN_BUZZER),
+                    sensorMgr.getBatteryVoltage(), sensorMgr.getBatteryPercent(), (int)sensorMgr.isBatteryLow(),
                     aiEngine.getModelVersion(), aiEngine.getAdaptiveFallThreshold());
     } else if (c == 'R' || c == 'r') {
       serialCsvRecordEnabled = !serialCsvRecordEnabled;
@@ -702,8 +710,16 @@ void loop() {
     lastSampleTime = now;
     sensorMgr.update();
 
-    // Cập nhật giá trị tức thời từ cảm biến
+    // Cập nhật giá trị tức thời từ cảm biến & kiểm tra cảnh báo pin 4S yếu
     lastPirState = sensorMgr.getLatestSample().pir_active;
+    static bool lastBatLowState = false;
+    bool curBatLow = sensorMgr.isBatteryLow();
+    if (curBatLow && !lastBatLowState) {
+      Serial.printf("[BATTERY] CANH BAO PIN 4S YEU: %.2fV (%u%%)!\n",
+                    sensorMgr.getBatteryVoltage(), sensorMgr.getBatteryPercent());
+      bleProvision.updateStatus("BATTERY_LOW_WARNING:" + String(sensorMgr.getBatteryVoltage(), 2) + "V");
+    }
+    lastBatLowState = curBatLow;
 
     // 5. Suy luận trạng thái khi cửa sổ trượt đủ 40 mẫu (2 giây)
     if (sensorMgr.isWindowReady() && currentState != STATE_DEVICE_FAULT) {
@@ -866,7 +882,7 @@ void loop() {
         reasonStr = "Nguoi dung chu dong nhan giu nut cap cuu SOS!";
       }
 
-      char msg[380];
+      char msg[440];
       snprintf(msg, sizeof(msg),
         "🚨 <b>CANH BAO NGUY HIEM: %s</b>\n"
         "Ly do: <i>%s</i>\n"
@@ -874,10 +890,12 @@ void loop() {
         "• Toc do roi: <b>%.0f mm/s</b>\n"
         "• Dong nang: <b>%d/100</b>\n"
         "• Cu ly Radar: <b>%d cm</b>\n"
+        "• Nguon Pin 4S: <b>%.2fV (%u%%)</b>\n"
         "• Thoi gian he thong: %lu giay\n"
         "⚠️ <b>Kiem tra phong va ho tro ngay lap tuc!</b>",
         (currentEventType == EVENT_MANUAL_SOS) ? "NUT BAM SOS KHAN CAP" : "PHAT HIEN TE NGA",
-        reasonStr, recordedImpactVelocity, recordedImpactMotion, recordedTargetDist, (now / 1000));
+        reasonStr, recordedImpactVelocity, recordedImpactMotion, recordedTargetDist,
+        sensorMgr.getBatteryVoltage(), sensorMgr.getBatteryPercent(), (now / 1000));
 
       emergencyTelegramMessage = String(msg);
       emergencySmsMessage = "CANH BAO KHAN CAP: Phat hien te nga hoac nut SOS da bam! Kiem tra ngay!";

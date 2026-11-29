@@ -44,6 +44,9 @@ public:
   uint8_t  getActiveRadarGateCount() const;
   bool     isTofHealthy() const { return tofHealthy; }
   bool     isRadarHealthy() const { return radarHealthy; }
+  float    getBatteryVoltage() const { return batteryVoltageV; }
+  uint8_t  getBatteryPercent() const { return batteryPercent; }
+  bool     isBatteryLow() const { return batteryLowWarning; }
 
 private:
   VL53L1X tof;
@@ -92,6 +95,13 @@ private:
   // Theo dõi thời gian nằm sát sàn
   unsigned long floorStartTime;
   bool isCurrentlyAtFloor;
+
+  // Giám sát điện áp Pin 4S qua GPIO1 (PIN_VBAT_ADC)
+  float    batteryVoltageV;
+  uint8_t  batteryPercent;
+  bool     batteryLowWarning;
+  uint32_t lastBatteryReadTime;
+  void     updateBattery();
 
   SensorSample* windowBuffer; // Bộ đệm trượt cấp phát trên Octal PSRAM của ESP32-S3R8
   int bufferHead;

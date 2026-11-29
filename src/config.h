@@ -37,6 +37,14 @@
 #define PIN_RADAR_RX          18    // Nối chân TX của LD2410B
 #define PIN_RADAR_TX          17    // Nối chân RX của LD2410B
 
+// Giám sát điện áp Pin 4S Li-ion (12.0V - 16.8V) qua cầu phân áp R12=100kΩ (1%) / R13=20kΩ (1%)
+#define PIN_VBAT_ADC          1     // GPIO1 (ADC1_CH0) đo áp pin 4S (/VBAT_ADC)
+#define VBAT_DIVIDER_RATIO    6.0f  // Hệ số nhân cầu phân áp: (100k + 20k) / 20k = 6.0
+#define VBAT_4S_FULL_V        16.8f // Điện áp đầy 4S (4.2V/cell -> 2.80V tại GPIO1)
+#define VBAT_4S_NOMINAL_V     14.8f // Điện áp danh định 4S (3.7V/cell -> 2.47V tại GPIO1)
+#define VBAT_4S_LOW_WARN_V    13.2f // Ngưỡng cảnh báo pin yếu 4S (3.3V/cell -> 2.20V tại GPIO1)
+#define VBAT_4S_CUTOFF_V      12.0f // Ngưỡng cạn pin 4S BMS ngắt (3.0V/cell -> 2.00V tại GPIO1)
+
 // =========================================================================
 // 2. THÔNG SỐ LẤY MẪU VÀ CỬA SỔ TRƯỢT
 // =========================================================================
