@@ -194,12 +194,13 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   try {
                     await InAppUpdate.performImmediateUpdate();
                   } catch (_) {
-                    if (ctx.mounted)
+                    if (ctx.mounted) {
                       showHearthToast(
                         ctx,
                         'Cập nhật qua Google Play không thành công.',
                         critical: true,
                       );
+                    }
                   }
                 },
               ),
@@ -227,11 +228,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   icon: Icons.download_rounded,
                   onPressed: () async {
                     final uri = Uri.parse(release!.apkUrl!);
-                    if (await canLaunchUrl(uri))
+                    if (await canLaunchUrl(uri)) {
                       await launchUrl(
                         uri,
                         mode: LaunchMode.externalApplication,
                       );
+                    }
                   },
                 )
               else if (Platform.isIOS && release.ipaUrl != null)
@@ -240,11 +242,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   icon: Icons.open_in_new_rounded,
                   onPressed: () async {
                     final uri = Uri.parse(release!.htmlUrl);
-                    if (await canLaunchUrl(uri))
+                    if (await canLaunchUrl(uri)) {
                       await launchUrl(
                         uri,
                         mode: LaunchMode.externalApplication,
                       );
+                    }
                   },
                 )
               else
@@ -253,11 +256,12 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   icon: Icons.open_in_new_rounded,
                   onPressed: () async {
                     final uri = Uri.parse(release!.htmlUrl);
-                    if (await canLaunchUrl(uri))
+                    if (await canLaunchUrl(uri)) {
                       await launchUrl(
                         uri,
                         mode: LaunchMode.externalApplication,
                       );
+                    }
                   },
                 ),
               const SizedBox(height: 10),
@@ -267,8 +271,9 @@ class _MainShellScreenState extends State<MainShellScreen> {
                 onPressed: () async {
                   await widget.ctrl.hardware.sendCommand('OTA_LATEST');
                   if (ctx.mounted) Navigator.pop(ctx);
-                  if (mounted)
+                  if (mounted) {
                     showHearthToast(context, 'Đã gửi lệnh cập nhật firmware.');
+                  }
                 },
               ),
             ],
