@@ -27,7 +27,6 @@ void DeviceWebServer::begin(std::function<String()> telemetrySupplier,
   getAiState = aiSupplier;
   onAiFeedback = aiFeedbackHandler;
 
-  // Endpoint 1: GET /api/telemetry (hoặc /telemetry)
   auto handleTelemetry = [this]() {
     server.sendHeader("Access-Control-Allow-Origin", "*");
     server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");

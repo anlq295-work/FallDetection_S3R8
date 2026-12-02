@@ -309,6 +309,16 @@ class AppStrings {
     'Use the home Wi-Fi where the device is installed. Must be 2.4 GHz (ESP32-S3 supports 2.4 GHz only).',
     'Utilisez le Wi-Fi du domicile (bande 2,4 GHz obligatoire pour ESP32-S3).',
   );
+  String get s3VirtualWifiButton => _t(
+    'Dùng Wi-Fi ảo để thử app',
+    'Use virtual Wi-Fi to test the app',
+    'Utiliser le Wi-Fi virtuel pour tester l’application',
+  );
+  String get s3VirtualWifiHelper => _t(
+    'Chỉ mô phỏng trong ứng dụng, không kết nối hoặc thay đổi Wi-Fi của thiết bị thật.',
+    'App-only simulation; it does not connect to or change a real device’s Wi-Fi.',
+    'Simulation dans l’application uniquement, sans modifier le Wi-Fi réel.',
+  );
   String get s3NetworksTitle => _t(
     'Nhập hoặc chọn mạng Wi-Fi 2.4 GHz',
     'Enter or pick a 2.4 GHz network',

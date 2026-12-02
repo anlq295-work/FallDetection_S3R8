@@ -148,6 +148,41 @@ class Esp32HardwareService {
     return list;
   }
 
+  void setSimulatedTransport(DiscoveredSensor sensor) {
+    _lastSensor = sensor;
+    _activeLanIp = null;
+    _transport = ConnectionTransport.simulated;
+    _publishVirtualTelemetry(sensor);
+    _lanPollTimer?.cancel();
+    _lanPollTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (_transport == ConnectionTransport.simulated) {
+        _publishVirtualTelemetry(sensor);
+      }
+    });
+  }
+
+  void _publishVirtualTelemetry(DiscoveredSensor sensor) {
+    _telemetryStream.add(TelemetrySnapshot(
+      deviceId: sensor.id,
+      heartbeatSec: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      state: 'NORMAL',
+      postureClass: 'STAND',
+      confidence: 0.96,
+      tofHeightMm: 1460,
+      radarMotion: 8,
+      radarStatic: 22,
+      pirActive: false,
+      tofHealthy: true,
+      radarHealthy: true,
+      ipAddress: '192.168.1.88',
+      rssi: -48,
+      uptimeSec: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      batteryVoltage: 4.12,
+      batteryPercent: 92,
+      receivedAt: DateTime.now(),
+    ));
+  }
+
   /// Pairs and discovers all 6 GATT characteristics on ESP32-S3.
   Future<bool> connectBleSensor(DiscoveredSensor sensor) async {
     _lastSensor = sensor;
@@ -586,6 +621,10 @@ class Esp32HardwareService {
       }
     } catch (_) {}
     return [];
+  }
+
+  void publishBlackboxEvents(List<BlackboxEvent> events) {
+    _blackboxStream.add(events);
   }
 
   /// Streams firmware binary chunks over BLE OTA characteristic (CHAR_OTA_UUID).

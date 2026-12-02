@@ -20,11 +20,15 @@ class LiquidGlassBackdrop extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final baseColors = criticalTint
         ? (isDark
-            ? const [Color(0xFF1A0B0D), Color(0xFF130D14), Color(0xFF0B1018)]
-            : const [Color(0xFFFFF4F3), Color(0xFFFDF7F8), Color(0xFFF3F6FB)])
+              ? const [Color(0xFF1A0B0D), Color(0xFF130D14), Color(0xFF0B1018)]
+              : const [Color(0xFFFFF4F3), Color(0xFFFDF7F8), Color(0xFFF3F6FB)])
         : (isDark
-            ? const [Color(0xFF08101A), Color(0xFF0D1724), Color(0xFF09121C)]
-            : const [Color(0xFFF2F6FC), Color(0xFFF9FBFE), Color(0xFFEEF4FA)]);
+              ? const [Color(0xFF08101A), Color(0xFF0D1724), Color(0xFF09121C)]
+              : const [
+                  Color(0xFFF2F6FC),
+                  Color(0xFFF9FBFE),
+                  Color(0xFFEEF4FA),
+                ]);
 
     return Stack(
       fit: StackFit.expand,
@@ -45,8 +49,12 @@ class LiquidGlassBackdrop extends StatelessWidget {
           child: _AmbientOrb(
             size: 280,
             color: criticalTint
-                ? const Color(0xFFB42318).withValues(alpha: isDark ? 0.24 : 0.10)
-                : const Color(0xFF1F5FBF).withValues(alpha: isDark ? 0.22 : 0.11),
+                ? const Color(
+                    0xFFB42318,
+                  ).withValues(alpha: isDark ? 0.32 : 0.16)
+                : const Color(
+                    0xFF1F5FBF,
+                  ).withValues(alpha: isDark ? 0.30 : 0.18),
           ),
         ),
         Positioned(
@@ -55,8 +63,12 @@ class LiquidGlassBackdrop extends StatelessWidget {
           child: _AmbientOrb(
             size: 260,
             color: criticalTint
-                ? const Color(0xFFFF7A59).withValues(alpha: isDark ? 0.14 : 0.08)
-                : const Color(0xFF2FA8A2).withValues(alpha: isDark ? 0.15 : 0.09),
+                ? const Color(
+                    0xFFFF7A59,
+                  ).withValues(alpha: isDark ? 0.22 : 0.12)
+                : const Color(
+                    0xFF2FA8A2,
+                  ).withValues(alpha: isDark ? 0.24 : 0.14),
           ),
         ),
         Positioned(
@@ -64,7 +76,9 @@ class LiquidGlassBackdrop extends StatelessWidget {
           left: 40,
           child: _AmbientOrb(
             size: 300,
-            color: const Color(0xFF5D8BF4).withValues(alpha: isDark ? 0.13 : 0.08),
+            color: const Color(
+              0xFF5D8BF4,
+            ).withValues(alpha: isDark ? 0.13 : 0.08),
           ),
         ),
         child,
@@ -82,15 +96,12 @@ class _AmbientOrb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
-      child: ImageFiltered(
-        imageFilter: ImageFilter.blur(sigmaX: 60, sigmaY: 60),
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: color,
-          ),
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
         ),
       ),
     );
@@ -116,7 +127,7 @@ class LiquidGlassCard extends StatelessWidget {
     required this.child,
     this.padding,
     this.borderRadius = HearthTokens.cardRadius,
-    this.blurSigma = 20,
+    this.blurSigma = 12,
     this.tintColor,
     this.borderColor,
     this.borderWidth = 1.25,
@@ -131,76 +142,86 @@ class LiquidGlassCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final radius = BorderRadius.circular(borderRadius);
 
+    final reduceEffects = MediaQuery.of(context).disableAnimations;
     final effectiveTint = tintColor ?? p.glassFill;
+    final effectiveBlurSigma = reduceEffects ? 0.0 : blurSigma;
     final effectiveBorder = selected
         ? p.accent
-        : (borderColor ?? (isDark ? Colors.white.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.85)));
+        : (borderColor ??
+              (isDark
+                  ? Colors.white.withValues(alpha: 0.24)
+                  : Colors.white.withValues(alpha: 0.95)));
 
-    Widget glassBody = ClipRRect(
-      borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color.alphaBlend(
-                  Colors.white.withValues(alpha: isDark ? 0.08 : 0.35),
-                  effectiveTint,
-                ),
-                effectiveTint,
-                Color.alphaBlend(
-                  (selected ? p.accent : p.surface).withValues(alpha: isDark ? 0.12 : 0.20),
-                  effectiveTint,
-                ),
-              ],
+    final glassSurface = Container(
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(
+              Colors.white.withValues(alpha: isDark ? 0.08 : 0.35),
+              effectiveTint,
             ),
-            border: Border.all(
-              color: effectiveBorder,
-              width: selected ? 2.2 : borderWidth,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: p.glassShadow,
-                blurRadius: 22,
-                offset: const Offset(0, 8),
-                spreadRadius: -4,
+            effectiveTint,
+            Color.alphaBlend(
+              (selected ? p.accent : p.surface).withValues(
+                alpha: isDark ? 0.12 : 0.20,
               ),
-            ],
+              effectiveTint,
+            ),
+          ],
+        ),
+        border: Border.all(
+          color: effectiveBorder,
+          width: selected ? 2.2 : borderWidth,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: p.glassShadow,
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+            spreadRadius: -4,
           ),
-          child: Stack(
-            children: [
-              // Specular top-edge liquid light reflection
-              Positioned(
-                top: 0,
-                left: 14,
-                right: 14,
-                height: 1.5,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.white.withValues(alpha: 0.0),
-                          Colors.white.withValues(alpha: isDark ? 0.32 : 0.95),
-                          Colors.white.withValues(alpha: 0.0),
-                        ],
-                      ),
-                    ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 14,
+            right: 14,
+            height: 1.5,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.white.withValues(alpha: 0),
+                      Colors.white.withValues(alpha: isDark ? 0.32 : 0.95),
+                      Colors.white.withValues(alpha: 0),
+                    ],
                   ),
                 ),
               ),
-              Padding(
-                padding: padding ?? const EdgeInsets.all(16),
-                child: child,
-              ),
-            ],
+            ),
           ),
-        ),
+          Padding(padding: padding ?? const EdgeInsets.all(16), child: child),
+        ],
       ),
+    );
+
+    Widget glassBody = ClipRRect(
+      borderRadius: radius,
+      child: reduceEffects
+          ? glassSurface
+          : BackdropFilter(
+              filter: ImageFilter.blur(
+                sigmaX: effectiveBlurSigma,
+                sigmaY: effectiveBlurSigma,
+              ),
+              child: glassSurface,
+            ),
     );
 
     if (onTap != null) {
@@ -250,32 +271,43 @@ class LiquidGlassPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = HearthPalette.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final reduceEffects = MediaQuery.of(context).disableAnimations;
     final radius = BorderRadius.circular(999);
+    final fill =
+        tintColor ??
+        (isDark ? const Color(0xB8182535) : const Color(0xD9FFFFFF));
 
+    final glassFill = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        color: fill,
+        border: Border.all(
+          color:
+              borderColor ??
+              (isDark
+                  ? Colors.white.withValues(alpha: 0.18)
+                  : Colors.white.withValues(alpha: 0.9)),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: p.glassShadow,
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    );
     final content = ClipRRect(
       borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            color: tintColor ?? (isDark ? const Color(0xB8182535) : const Color(0xD9FFFFFF)),
-            border: Border.all(
-              color: borderColor ?? (isDark ? Colors.white.withValues(alpha: 0.18) : Colors.white.withValues(alpha: 0.9)),
-              width: 1.2,
+      child: reduceEffects
+          ? glassFill
+          : BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              child: glassFill,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: p.glassShadow,
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: child,
-        ),
-      ),
     );
 
     if (onTap == null) return content;
@@ -314,10 +346,12 @@ Future<T?> showLiquidGlassAdaptiveModal<T>({
         elevation: 0,
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: layout.maxModalWidth(preferred: maxDialogWidth)),
+          constraints: BoxConstraints(
+            maxWidth: layout.maxModalWidth(preferred: maxDialogWidth),
+          ),
           child: LiquidGlassCard(
             borderRadius: 24,
-            blurSigma: 26,
+            blurSigma: 16,
             padding: const EdgeInsets.all(24),
             child: SingleChildScrollView(child: builder(ctx)),
           ),

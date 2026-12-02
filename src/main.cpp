@@ -184,13 +184,14 @@ String getSystemTelemetryJson() {
   String sensorId = WiFi.macAddress();
   sensorId.replace(":", "");
 
-  char telemBuf[448];
+  char telemBuf[512];
   snprintf(telemBuf, sizeof(telemBuf),
-    "{\"sid\":\"%s\",\"st\":\"%s\",\"cls\":\"%s\",\"cf\":%.2f,\"h\":%d,\"m\":%d,\"s\":%d,\"rd\":%d,\"dr\":%.0f,\"pir\":%d,\"vbat\":%.2f,\"bp\":%u,\"bl\":%d,\"ip\":\"%s\",\"rssi\":%d,\"uptime\":%lu,\"hb\":%lu,\"ver\":\"%s\"}",
+    "{\"sid\":\"%s\",\"st\":\"%s\",\"cls\":\"%s\",\"cf\":%.2f,\"h\":%d,\"m\":%d,\"s\":%d,\"rd\":%d,\"dr\":%.0f,\"pir\":%d,\"tof_ok\":%d,\"radar_ok\":%d,\"vbat\":%.2f,\"bp\":%u,\"bl\":%d,\"ip\":\"%s\",\"rssi\":%d,\"uptime\":%lu,\"hb\":%lu,\"ver\":\"%s\"}",
     sensorId.c_str(),
     stateNames[currentState], classNames[lastPredictedClass], lastConfidence,
     h, m, s, (int)sensorMgr.getLatestSample().radar_target_dist_cm, lastFeatures[5],
-    (int)lastPirState, sensorMgr.getBatteryVoltage(), sensorMgr.getBatteryPercent(), (int)sensorMgr.isBatteryLow(),
+    (int)lastPirState, (int)sensorMgr.isTofHealthy(), (int)sensorMgr.isRadarHealthy(),
+    sensorMgr.getBatteryVoltage(), sensorMgr.getBatteryPercent(), (int)sensorMgr.isBatteryLow(),
     (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString().c_str() : "0.0.0.0",
     (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0, (millis() / 1000), (millis() / 1000), FIRMWARE_VERSION);
   return String(telemBuf);
@@ -542,13 +543,34 @@ void setup() {
 
   // 4. Đọc cấu hình NVS Flash
   bleProvision.loadAlertBotConfig(alertBotUrl, alertBotApiKey, telegramCallUsers, alertChannelMask);
+#ifdef WOKWI_SIMULATION
+  wifiSSID = "Wokwi-GUEST";
+  wifiPass = "";
+  Serial.println("[WIFI] Wokwi simulation: using virtual Wi-Fi Wokwi-GUEST.");
+  if (alertSys.connectWiFi(wifiSSID, wifiPass)) {
+    configTime(7 * 3600, 0, "pool.ntp.org", "time.nist.gov");
+    bleProvision.updateStatus("CONNECTED_IP:" + WiFi.localIP().toString());
+    deviceWebServer.begin(
+      getSystemTelemetryJson,
+      []() { return bleProvision.getEventHistoryJson(); },
+      getSystemStatusJson,
+      executeSystemCommand,
+      []() { return bleProvision.getContactConfigJson(); },
+      [](const String& body) { return bleProvision.applyContactConfigJson(body); },
+      getEdgeAiStateJson,
+      applyEdgeAiFeedbackJson
+    );
+  } else {
+    bleProvision.updateStatus("WIFI_CONNECT_FAILED");
+  }
+#else
   if (bleProvision.loadCredentials(wifiSSID, wifiPass, emergencyPhone, telegramChatId, telegramBotToken, configuredFloorMm)) {
     sensorMgr.setFloorThreshold(configuredFloorMm);
     Serial.printf("[SYSTEM] Da tai cau hinh: Wi-Fi=%s | SDT=%s | BotURL=%s | Nguong san=%d mm\n",
                   wifiSSID.c_str(), emergencyPhone.c_str(),
                   alertBotUrl.length() > 0 ? alertBotUrl.c_str() : "(direct)",
                   configuredFloorMm);
-    
+
     if (alertSys.connectWiFi(wifiSSID, wifiPass)) {
       configTime(7 * 3600, 0, "pool.ntp.org", "time.nist.gov");
       String ipNotice = "CONNECTED_IP:" + WiFi.localIP().toString();
@@ -570,6 +592,7 @@ void setup() {
     Serial.println("[SYSTEM] Chua co cau hinh Wi-Fi. Mo App Android ket noi BLE de setup!");
     bleProvision.updateStatus("WAITING_BLE_CONFIG");
   }
+#endif
 
   // 5. Khởi động cụm cảm biến đa phương thức (PIR + ToF + Radar LD2410B)
   if (!sensorMgr.init()) {

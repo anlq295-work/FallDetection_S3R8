@@ -47,11 +47,30 @@ class _S3WifiSetupScreenState extends State<S3WifiSetupScreen> {
     super.dispose();
   }
 
+  void _useVirtualWifi() {
+    if (_connecting) return;
+    const ssid = 'HEARTH-VIRTUAL-WIFI';
+    widget.ctrl.hardware.setSimulatedTransport(widget.sensor);
+    setState(() {
+      _ssidCtrl.text = ssid;
+      _passCtrl.clear();
+      _errorText = null;
+      _success = true;
+      _assignedIp = null;
+    });
+    widget.onWifiConnected(ssid, null);
+  }
+
   Future<void> _connectWifi() async {
     if (_connecting) return;
     final s = widget.ctrl.s;
     final ssid = _ssidCtrl.text.trim();
     final pass = _passCtrl.text;
+
+    if (widget.sensor.isSimulated) {
+      setState(() => _errorText = s.s3VirtualWifiHelper);
+      return;
+    }
 
     if (ssid.isEmpty) {
       setState(() => _errorText = s.s3SsidRequiredError);
@@ -170,6 +189,7 @@ class _S3WifiSetupScreenState extends State<S3WifiSetupScreen> {
               tone: HearthBannerTone.ok,
               icon: Icons.wifi_rounded,
               title: s.s3SuccessBanner(activeSsid),
+              subtitle: widget.sensor.isSimulated ? s.s3VirtualWifiHelper : null,
             ),
             const SizedBox(height: 16),
             HearthPrimaryButton(
@@ -218,6 +238,14 @@ class _S3WifiSetupScreenState extends State<S3WifiSetupScreen> {
               loading: _connecting,
               onPressed: _connectWifi,
             ),
+            const SizedBox(height: 8),
+            if (widget.sensor.isSimulated) ...[
+              HearthPrimaryButton(
+                label: s.s3VirtualWifiButton,
+                icon: Icons.science_outlined,
+                onPressed: _useVirtualWifi,
+              ),
+            ],
             const SizedBox(height: 8),
             Center(
               child: HearthTextLink(

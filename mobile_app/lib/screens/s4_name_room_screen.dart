@@ -99,6 +99,7 @@ class _S4NameRoomScreenState extends State<S4NameRoomScreen> {
       wifiSsid: widget.wifiSsid,
       wifiRssi: widget.sensor.rssi,
       lastCheckedAt: now,
+      isDemo: widget.sensor.isSimulated,
     );
 
     await widget.ctrl.addOrUpdateRoom(room);

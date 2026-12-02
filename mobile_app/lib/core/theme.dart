@@ -80,9 +80,9 @@ class HearthPalette extends ThemeExtension<HearthPalette> {
     ok: HearthTokens.lightOk,
     warning: HearthTokens.lightWarning,
     border: HearthTokens.lightBorder,
-    glassFill: Color(0xD9FFFFFF), // High-clarity frosted glass preserving >= 6:1 contrast
-    glassHighlight: Color(0xF5FFFFFF),
-    glassShadow: Color(0x141F3A5F),
+    glassFill: Color(0xBFFFFFFF),
+    glassHighlight: Color(0xFFFFFFFF),
+    glassShadow: Color(0x241F3A5F),
   );
 
   static const dark = HearthPalette(
@@ -95,9 +95,9 @@ class HearthPalette extends ThemeExtension<HearthPalette> {
     ok: HearthTokens.darkOk,
     warning: HearthTokens.darkWarning,
     border: HearthTokens.darkBorder,
-    glassFill: Color(0xBF15202D),
-    glassHighlight: Color(0x38FFFFFF),
-    glassShadow: Color(0x55000000),
+    glassFill: Color(0x9915202D),
+    glassHighlight: Color(0x66FFFFFF),
+    glassShadow: Color(0x77000000),
   );
 
   static HearthPalette of(BuildContext context) {

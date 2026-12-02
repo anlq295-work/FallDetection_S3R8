@@ -221,7 +221,8 @@ class HearthController extends ChangeNotifier {
     var changed = false;
     for (var idx = 0; idx < _rooms.length; idx++) {
       final room = _rooms[idx];
-      if (room.status != RoomStatus.offline &&
+      if (!room.isDemo &&
+          room.status != RoomStatus.offline &&
           now.difference(room.lastCheckedAt) > const Duration(seconds: 8)) {
         _rooms[idx] = room.copyWith(
           status: RoomStatus.offline,
@@ -280,15 +281,40 @@ class HearthController extends ChangeNotifier {
                   ) &&
               (snap.ipAddress == '0.0.0.0' || room.lanIp == snap.ipAddress);
         });
-        final matchingIdx = fullIdIdx >= 0
-            ? fullIdIdx
-            : (ipIdx >= 0 ? ipIdx : bleIdx);
+        final demoIdx = _rooms.indexWhere((room) {
+          if (!room.isDemo) return false;
+          final demoId = room.bleDeviceId?.toUpperCase().replaceAll(
+            RegExp(r'[^A-F0-9]'),
+            '',
+          );
+          return demoId != null && demoId == incomingId;
+        });
+        final matchingIdx = demoIdx >= 0
+            ? demoIdx
+            : (fullIdIdx >= 0 ? fullIdIdx : (ipIdx >= 0 ? ipIdx : bleIdx));
         final targetIdx = matchingIdx >= 0
             ? matchingIdx
             : _rooms.indexWhere((r) => r.id == _activeRoomIdForHardware);
-        if (targetIdx < 0 || (incomingId.isNotEmpty && matchingIdx < 0)) return;
+        if (targetIdx < 0 ||
+            (incomingId.isNotEmpty && matchingIdx < 0 && !_rooms[targetIdx].isDemo)) {
+          return;
+        }
         _activeRoomIdForHardware = _rooms[targetIdx].id;
         final room = _rooms[targetIdx];
+        if (room.isDemo) {
+          _rooms[targetIdx] = room.copyWith(
+            status: snap.isPersonPresent ? RoomStatus.occupied : RoomStatus.empty,
+            lastCheckedAt: DateTime.now(),
+            lastMovementAt: snap.isPersonPresent ? DateTime.now() : room.lastMovementAt,
+            wifiRssi: snap.rssi,
+            firmwareVersion: snap.firmwareVersion,
+            sensorId: snap.deviceId,
+            latestTelemetry: snap,
+            clearOfflineSince: true,
+          );
+          notifyListeners();
+          return;
+        }
         // A BLE telemetry packet alone does not prove Wi-Fi connectivity.
         // Firmware reports 0.0.0.0 until the station has a valid IP.
         final hasWifi =
@@ -323,7 +349,7 @@ class HearthController extends ChangeNotifier {
         );
 
         // Automatically trigger S7 Fall Alert unless Guest/Privacy Pause Mode is active
-        if (snap.isFallAlert && _activeAlert == null && !_guestModeActive) {
+        if (snap.isFallAlert && !room.isDemo && _activeAlert == null && !_guestModeActive) {
           triggerFallAlert(roomId: room.id, simulated: false, telemetry: snap);
         } else if (_activeAlert != null && _activeAlert!.roomId == room.id) {
           if (snap.radarMotion >= 28 &&
@@ -421,7 +447,9 @@ class HearthController extends ChangeNotifier {
         _rooms = decoded
             .whereType<Map<String, dynamic>>()
             .map(HearthRoom.fromJson)
-            .map((room) => room.copyWith(status: RoomStatus.offline))
+            .map((room) => room.isDemo
+                ? room.copyWith(status: RoomStatus.empty, clearOfflineSince: true, lastCheckedAt: DateTime.now())
+                : room.copyWith(status: RoomStatus.offline))
             .toList();
       } catch (_) {}
     }
@@ -639,18 +667,25 @@ class HearthController extends ChangeNotifier {
 
   Future<HearthRoom> addOrUpdateRoom(HearthRoom room) async {
     final idx = _rooms.indexWhere((r) => r.id == room.id);
+    final savedRoom = room.isDemo
+        ? room.copyWith(
+            status: RoomStatus.empty,
+            clearOfflineSince: true,
+            lastCheckedAt: DateTime.now(),
+          )
+        : room;
     if (idx >= 0) {
-      _rooms[idx] = room;
+      _rooms[idx] = savedRoom;
     } else {
-      _rooms.insert(0, room);
+      _rooms.insert(0, savedRoom);
     }
     _activeRoomIdForHardware = room.id;
-    if (room.lanIp != null && room.lanIp!.isNotEmpty) {
-      hardware.startLanPolling(room.lanIp!, expectedSensorId: room.sensorId);
+    if (savedRoom.lanIp != null && savedRoom.lanIp!.isNotEmpty && !savedRoom.isDemo) {
+      hardware.startLanPolling(savedRoom.lanIp!, expectedSensorId: savedRoom.sensorId);
     }
     await _persist();
     notifyListeners();
-    return room;
+    return savedRoom;
   }
 
   Future<void> renameRoom(String roomId, String newName) async {
@@ -1278,7 +1313,7 @@ class HearthController extends ChangeNotifier {
       _emergencyLocation = location;
       if (!_emergencyNumberCustomized) {
         try {
-          final places = await placemarkFromCoordinates(
+          final places = await Geocoding().placemarkFromCoordinates(
             location.latitude,
             location.longitude,
           );

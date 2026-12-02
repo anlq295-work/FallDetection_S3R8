@@ -100,12 +100,15 @@ class _S2FindSensorScreenState extends State<S2FindSensorScreen> {
       rssi: -52,
       isSimulated: true,
     );
+    widget.ctrl.hardware.setSimulatedTransport(demo);
     setState(() {
       _btPermissionGranted = true;
       _sensors = [demo];
       _selectedId = demo.id;
       _errorText = null;
+      _connectedSuccess = true;
     });
+    widget.onSensorConnected(demo);
   }
 
   void _openNotShowingHelp() {
@@ -140,7 +143,7 @@ class _S2FindSensorScreenState extends State<S2FindSensorScreen> {
                     shortCode: code.length > 4 ? code.substring(code.length - 4) : code,
                     name: 'FallDetector_S3R8',
                     rssi: -58,
-                    isSimulated: true,
+                    isSimulated: false,
                   );
                   Navigator.pop(modalContext);
                   setState(() {

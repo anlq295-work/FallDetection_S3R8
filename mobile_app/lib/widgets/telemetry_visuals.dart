@@ -70,7 +70,14 @@ class _LegendDot extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 6),
-        Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.textMuted)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: p.textMuted,
+          ),
+        ),
       ],
     );
   }
@@ -127,9 +134,21 @@ class _TelemetryPainter extends CustomPainter {
       canvas.drawPath(path, paint);
     }
 
-    drawSeries(samples.map((e) => e.tofHeightMm.toDouble()).toList(), 2200, tofColor);
-    drawSeries(samples.map((e) => e.radarMotion.toDouble()).toList(), 100, motionColor);
-    drawSeries(samples.map((e) => e.radarStatic.toDouble()).toList(), 100, staticColor);
+    drawSeries(
+      samples.map((e) => e.tofHeightMm.toDouble()).toList(),
+      2200,
+      tofColor,
+    );
+    drawSeries(
+      samples.map((e) => e.radarMotion.toDouble()).toList(),
+      100,
+      motionColor,
+    );
+    drawSeries(
+      samples.map((e) => e.radarStatic.toDouble()).toList(),
+      100,
+      staticColor,
+    );
   }
 
   @override
@@ -167,7 +186,10 @@ class HearthPostureCard extends StatelessWidget {
               border: Border.all(color: accent.withValues(alpha: 0.35)),
             ),
             child: CustomPaint(
-              painter: _PostureFigurePainter(posture: telemetry.postureClass, color: accent),
+              painter: _PostureFigurePainter(
+                posture: telemetry.postureClass,
+                color: accent,
+              ),
             ),
           ),
           const SizedBox(width: 14),
@@ -177,7 +199,11 @@ class HearthPostureCard extends StatelessWidget {
               children: [
                 Text(
                   'AI: ${telemetry.postureClass} · $pct%',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: accent),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: accent,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -185,11 +211,35 @@ class HearthPostureCard extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     _MiniMetric('ToF', '${telemetry.tofHeightMm} mm'),
-                    _MiniMetric('Drop', '${telemetry.dropRateMmS.toStringAsFixed(0)} mm/s'),
+                    _MiniMetric(
+                      'Drop',
+                      '${telemetry.dropRateMmS.toStringAsFixed(0)} mm/s',
+                    ),
                     _MiniMetric('Motion', '${telemetry.radarMotion}/100'),
                     _MiniMetric('Static', '${telemetry.radarStatic}/100'),
+                    if (telemetry.batteryPercent > 0)
+                      _MiniMetric(
+                        'Battery',
+                        '${telemetry.batteryPercent}% · ${telemetry.batteryVoltage.toStringAsFixed(1)}V',
+                        color: telemetry.batteryLow ? p.critical : p.textMuted,
+                      ),
+                    if (telemetry.tofHealthy == false)
+                      _MiniMetric('ToF', 'Fault', color: p.critical),
+                    if (telemetry.radarHealthy == false)
+                      _MiniMetric('Radar', 'Fault', color: p.critical),
                   ],
                 ),
+                if (telemetry.batteryLow) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'Low battery',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: p.critical,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -202,14 +252,19 @@ class HearthPostureCard extends StatelessWidget {
 class _MiniMetric extends StatelessWidget {
   final String k;
   final String v;
-  const _MiniMetric(this.k, this.v);
+  final Color? color;
+  const _MiniMetric(this.k, this.v, {this.color});
 
   @override
   Widget build(BuildContext context) {
     final p = HearthPalette.of(context);
     return Text(
       '$k: $v',
-      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: p.textMuted),
+      style: TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+        color: color ?? p.textMuted,
+      ),
     );
   }
 }
@@ -240,24 +295,65 @@ class _PostureFigurePainter extends CustomPainter {
 
     if (posture == 'FALL' || posture == 'LIE') {
       canvas.drawCircle(Offset(size.width * 0.24, floorY - 12), 7, fill);
-      canvas.drawLine(Offset(size.width * 0.34, floorY - 10), Offset(size.width * 0.62, floorY - 9), stroke);
-      canvas.drawLine(Offset(size.width * 0.62, floorY - 9), Offset(size.width * 0.82, floorY - 6), stroke);
+      canvas.drawLine(
+        Offset(size.width * 0.34, floorY - 10),
+        Offset(size.width * 0.62, floorY - 9),
+        stroke,
+      );
+      canvas.drawLine(
+        Offset(size.width * 0.62, floorY - 9),
+        Offset(size.width * 0.82, floorY - 6),
+        stroke,
+      );
     } else if (posture == 'SIT') {
       canvas.drawCircle(Offset(size.width * 0.42, size.height * 0.28), 7, fill);
-      canvas.drawLine(Offset(size.width * 0.42, size.height * 0.38), Offset(size.width * 0.42, size.height * 0.60), stroke);
-      canvas.drawLine(Offset(size.width * 0.42, size.height * 0.60), Offset(size.width * 0.64, size.height * 0.60), stroke);
-      canvas.drawLine(Offset(size.width * 0.64, size.height * 0.60), Offset(size.width * 0.64, floorY - 3), stroke);
+      canvas.drawLine(
+        Offset(size.width * 0.42, size.height * 0.38),
+        Offset(size.width * 0.42, size.height * 0.60),
+        stroke,
+      );
+      canvas.drawLine(
+        Offset(size.width * 0.42, size.height * 0.60),
+        Offset(size.width * 0.64, size.height * 0.60),
+        stroke,
+      );
+      canvas.drawLine(
+        Offset(size.width * 0.64, size.height * 0.60),
+        Offset(size.width * 0.64, floorY - 3),
+        stroke,
+      );
     } else {
       // STAND
       canvas.drawCircle(Offset(size.width * 0.50, size.height * 0.22), 7, fill);
-      canvas.drawLine(Offset(size.width * 0.50, size.height * 0.32), Offset(size.width * 0.50, size.height * 0.58), stroke);
-      canvas.drawLine(Offset(size.width * 0.50, size.height * 0.40), Offset(size.width * 0.34, size.height * 0.52), stroke);
-      canvas.drawLine(Offset(size.width * 0.50, size.height * 0.40), Offset(size.width * 0.66, size.height * 0.52), stroke);
-      canvas.drawLine(Offset(size.width * 0.50, size.height * 0.58), Offset(size.width * 0.40, floorY - 3), stroke);
-      canvas.drawLine(Offset(size.width * 0.50, size.height * 0.58), Offset(size.width * 0.60, floorY - 3), stroke);
+      canvas.drawLine(
+        Offset(size.width * 0.50, size.height * 0.32),
+        Offset(size.width * 0.50, size.height * 0.58),
+        stroke,
+      );
+      canvas.drawLine(
+        Offset(size.width * 0.50, size.height * 0.40),
+        Offset(size.width * 0.34, size.height * 0.52),
+        stroke,
+      );
+      canvas.drawLine(
+        Offset(size.width * 0.50, size.height * 0.40),
+        Offset(size.width * 0.66, size.height * 0.52),
+        stroke,
+      );
+      canvas.drawLine(
+        Offset(size.width * 0.50, size.height * 0.58),
+        Offset(size.width * 0.40, floorY - 3),
+        stroke,
+      );
+      canvas.drawLine(
+        Offset(size.width * 0.50, size.height * 0.58),
+        Offset(size.width * 0.60, floorY - 3),
+        stroke,
+      );
     }
   }
 
   @override
-  bool shouldRepaint(covariant _PostureFigurePainter old) => old.posture != posture || old.color != color;
+  bool shouldRepaint(covariant _PostureFigurePainter old) =>
+      old.posture != posture || old.color != color;
 }

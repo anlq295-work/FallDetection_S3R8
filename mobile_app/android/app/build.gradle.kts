@@ -7,7 +7,7 @@ plugins {
 
 android {
     namespace = "com.falldetection.s3r8.mobile_app"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

@@ -94,16 +94,28 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: LiquidGlassCard(
                     selected: selected,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     onTap: () => setModalState(() => vol = lv),
                     child: Row(
                       children: [
                         Icon(
-                          selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                          selected
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.radio_button_off_rounded,
                           color: selected ? p.accent : p.textMuted,
                         ),
                         const SizedBox(width: 12),
-                        Text(s.soundLevelLabel(lv), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: p.text)),
+                        Text(
+                          s.soundLevelLabel(lv),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: p.text,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -114,7 +126,9 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Buzzer Active-HIGH (GPIO5)'),
                 subtitle: Text(
-                  activeHigh ? 'Active-HIGH (3.3V = Beep)' : 'Active-LOW (0V = Beep, default 3-pin module)',
+                  activeHigh
+                      ? 'Active-HIGH (3.3V = Beep)'
+                      : 'Active-LOW (0V = Beep, default 3-pin module)',
                 ),
                 value: activeHigh,
                 onChanged: (v) => setModalState(() => activeHigh = v),
@@ -126,7 +140,10 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                     child: HearthSecondaryButton(
                       label: 'Test Beep',
                       icon: Icons.volume_up_rounded,
-                      onPressed: () => widget.ctrl.hardware.sendCommand('TEST_BEEP', overrideLanIp: room.lanIp),
+                      onPressed: () => widget.ctrl.hardware.sendCommand(
+                        'TEST_BEEP',
+                        overrideLanIp: room.lanIp,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -154,8 +171,14 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
 
   void _openNightlightModal(HearthRoom room) {
     bool enabled = room.nightlightEnabled;
-    int startH = room.nightStartHour;
-    int endH = room.nightEndHour;
+    TimeOfDay start = TimeOfDay(
+      hour: room.nightStartHour,
+      minute: room.nightStartMinute,
+    );
+    TimeOfDay end = TimeOfDay(
+      hour: room.nightEndHour,
+      minute: room.nightEndMinute,
+    );
 
     showLiquidGlassAdaptiveModal(
       context: context,
@@ -175,49 +198,48 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
               ),
               if (enabled) ...[
                 const SizedBox(height: 8),
-                LayoutBuilder(builder: (context, constraints) {
-                  final width = constraints.maxWidth >= 380 ? (constraints.maxWidth - 12) / 2 : constraints.maxWidth;
-                  return Wrap(spacing: 12, runSpacing: 12, children: [
-                    SizedBox(
-                      width: width,
-                      child: DropdownButtonFormField<int>(
-                        initialValue: startH,
-                        decoration: const InputDecoration(labelText: 'Start (h)'),
-                        items: List.generate(
-                          24,
-                          (h) => DropdownMenuItem(value: h, child: Text('${h.toString().padLeft(2, '0')}:00')),
-                        ),
-                        onChanged: (v) => setModalState(() => startH = v ?? startH),
-                      ),
-                    ),
-                    SizedBox(
-                      width: width,
-                      child: DropdownButtonFormField<int>(
-                        initialValue: endH,
-                        decoration: const InputDecoration(labelText: 'End (h)'),
-                        items: List.generate(
-                          24,
-                          (h) => DropdownMenuItem(value: h, child: Text('${h.toString().padLeft(2, '0')}:00')),
-                        ),
-                        onChanged: (v) => setModalState(() => endH = v ?? endH),
-                      ),
-                    ),
-                  ]);
-                }),
+                HearthSecondaryButton(
+                  label: 'Start · ${start.format(c)}',
+                  icon: Icons.schedule_rounded,
+                  onPressed: () async {
+                    final value = await showTimePicker(
+                      context: c,
+                      initialTime: start,
+                    );
+                    if (value != null) setModalState(() => start = value);
+                  },
+                ),
+                const SizedBox(height: 8),
+                HearthSecondaryButton(
+                  label: 'End · ${end.format(c)}',
+                  icon: Icons.schedule_rounded,
+                  onPressed: () async {
+                    final value = await showTimePicker(
+                      context: c,
+                      initialTime: end,
+                    );
+                    if (value != null) setModalState(() => end = value);
+                  },
+                ),
               ],
               const SizedBox(height: 18),
               HearthPrimaryButton(
                 label: s.save,
                 onPressed: () async {
-                  await widget.ctrl.updateRoomSettings(
+                  final saved = await widget.ctrl.updateRoomSettings(
                     room.id,
                     nightlightEnabled: enabled,
-                    nightStartHour: startH,
-                    nightStartMinute: 0,
-                    nightEndHour: endH,
-                    nightEndMinute: 0,
+                    nightStartHour: start.hour,
+                    nightStartMinute: start.minute,
+                    nightEndHour: end.hour,
+                    nightEndMinute: end.minute,
                   );
-                  if (c.mounted) Navigator.pop(c);
+                  if (!c.mounted) return;
+                  if (!saved) {
+                    showHearthToast(c, s.s8CommandFailed, critical: true);
+                    return;
+                  }
+                  Navigator.pop(c);
                 },
               ),
             ],
@@ -237,22 +259,34 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(s.s8InactivityAlert, style: Theme.of(c).textTheme.titleLarge),
+              Text(
+                s.s8InactivityAlert,
+                style: Theme.of(c).textTheme.titleLarge,
+              ),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: [0, 15, 30, 60].map((value) => ChoiceChip(
-                  label: Text(value == 0 ? s.s8InactivityOff : s.s9Minutes(value)),
-                  selected: mins == value,
-                  onSelected: (_) => setModalState(() => mins = value),
-                )).toList(),
+                children: [0, 15, 30, 60]
+                    .map(
+                      (value) => ChoiceChip(
+                        label: Text(
+                          value == 0 ? s.s8InactivityOff : s.s9Minutes(value),
+                        ),
+                        selected: mins == value,
+                        onSelected: (_) => setModalState(() => mins = value),
+                      ),
+                    )
+                    .toList(),
               ),
               const SizedBox(height: 18),
               HearthPrimaryButton(
                 label: s.save,
                 onPressed: () async {
-                  await widget.ctrl.updateRoomSettings(room.id, inactivityLimitMinutes: mins);
+                  await widget.ctrl.updateRoomSettings(
+                    room.id,
+                    inactivityLimitMinutes: mins,
+                  );
                   if (c.mounted) Navigator.pop(c);
                 },
               ),
@@ -275,11 +309,20 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(s.s8AdjustDetection, style: Theme.of(c).textTheme.titleLarge),
+              Text(
+                s.s8AdjustDetection,
+                style: Theme.of(c).textTheme.titleLarge,
+              ),
               const SizedBox(height: 6),
-              Text(s.s8AdjustDetectionSub, style: Theme.of(c).textTheme.bodyMedium),
+              Text(
+                s.s8AdjustDetectionSub,
+                style: Theme.of(c).textTheme.bodyMedium,
+              ),
               const SizedBox(height: 16),
-              Text('Floor height threshold: ${floorMm.round()} mm', style: Theme.of(c).textTheme.titleMedium),
+              Text(
+                'Floor height threshold: ${floorMm.round()} mm',
+                style: Theme.of(c).textTheme.titleMedium,
+              ),
               Slider(
                 min: 200,
                 max: 800,
@@ -293,8 +336,16 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                 label: s.s8CalibrateFloor,
                 icon: Icons.straighten_rounded,
                 onPressed: () async {
-                  final sent = await widget.ctrl.hardware.sendCommand('CALIBRATE_FLOOR', overrideLanIp: room.lanIp);
-                  if (mounted) showHearthToast(context, sent ? s.s8CommandSent : s.s8CommandFailed, critical: !sent);
+                  final sent = await widget.ctrl.hardware.sendCommand(
+                    'CALIBRATE_FLOOR',
+                    overrideLanIp: room.lanIp,
+                  );
+                  if (mounted)
+                    showHearthToast(
+                      context,
+                      sent ? s.s8CommandSent : s.s8CommandFailed,
+                      critical: !sent,
+                    );
                 },
               ),
               const SizedBox(height: 14),
@@ -311,16 +362,34 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                 onPressed: () async {
                   final ip = ipCtrl.text.trim();
                   if (ip.isNotEmpty) {
-                    final snapshot = await widget.ctrl.hardware.fetchLanTelemetry(ip);
+                    final snapshot = await widget.ctrl.hardware
+                        .fetchLanTelemetry(ip);
                     if (!c.mounted) return;
-                    final expectedId = room.sensorId.toUpperCase().replaceAll(RegExp(r'[^A-F0-9]'), '');
-                    final actualId = snapshot?.deviceId.toUpperCase().replaceAll(RegExp(r'[^A-F0-9]'), '') ?? '';
-                    if (snapshot == null || snapshot.ipAddress != ip ||
-                        actualId.isEmpty || (expectedId.length >= 12 && actualId != expectedId)) {
-                      showHearthToast(c, s.s8LanVerificationFailed, critical: true);
+                    final expectedId = room.sensorId.toUpperCase().replaceAll(
+                      RegExp(r'[^A-F0-9]'),
+                      '',
+                    );
+                    final actualId =
+                        snapshot?.deviceId.toUpperCase().replaceAll(
+                          RegExp(r'[^A-F0-9]'),
+                          '',
+                        ) ??
+                        '';
+                    if (snapshot == null ||
+                        snapshot.ipAddress != ip ||
+                        actualId.isEmpty ||
+                        (expectedId.length >= 12 && actualId != expectedId)) {
+                      showHearthToast(
+                        c,
+                        s.s8LanVerificationFailed,
+                        critical: true,
+                      );
                       return;
                     }
-                    await widget.ctrl.markRoomOnlineAfterReconnect(room.id, lanIp: ip);
+                    await widget.ctrl.markRoomOnlineAfterReconnect(
+                      room.id,
+                      lanIp: ip,
+                    );
                   }
                   final saved = await widget.ctrl.updateRoomSettings(
                     room.id,
@@ -357,7 +426,8 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
               tone: HearthBannerTone.ok,
               icon: Icons.verified_user_rounded,
               title: 'Telegram · Call (Twilio Voice / CallMeBot)',
-              subtitle: 'Hệ thống đã được cấu hình sẵn và tự đồng bộ theo danh bạ người thân.',
+              subtitle:
+                  'Hệ thống đã được cấu hình sẵn và tự đồng bộ theo danh bạ người thân.',
             ),
             const SizedBox(height: 14),
             Wrap(
@@ -369,12 +439,16 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                   expand: false,
                   icon: Icons.send_rounded,
                   onPressed: () async {
-                    final res = await widget.ctrl.sendTestAlertBot(channels: const ['telegram']);
+                    final res = await widget.ctrl.sendTestAlertBot(
+                      channels: const ['telegram'],
+                    );
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (mounted) {
                       showHearthToast(
                         context,
-                        res.ok ? 'Test Telegram thành công (${res.summary})' : 'Test Telegram thất bại (${res.summary})',
+                        res.ok
+                            ? 'Test Telegram thành công (${res.summary})'
+                            : 'Test Telegram thất bại (${res.summary})',
                         critical: !res.ok,
                       );
                     }
@@ -385,12 +459,16 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                   expand: false,
                   icon: Icons.call_rounded,
                   onPressed: () async {
-                    final res = await widget.ctrl.sendTestAlertBot(channels: const ['call']);
+                    final res = await widget.ctrl.sendTestAlertBot(
+                      channels: const ['call'],
+                    );
                     if (ctx.mounted) Navigator.pop(ctx);
                     if (mounted) {
                       showHearthToast(
                         context,
-                        res.ok ? 'Test Gọi điện thành công (${res.summary})' : 'Test Gọi điện thất bại (${res.summary})',
+                        res.ok
+                            ? 'Test Gọi điện thành công (${res.summary})'
+                            : 'Test Gọi điện thất bại (${res.summary})',
                         critical: !res.ok,
                       );
                     }
@@ -411,7 +489,9 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                 if (mounted) {
                   showHearthToast(
                     context,
-                    res.ok ? 'Đã gửi thử tất cả kênh (${res.summary})' : 'Đã gửi lệnh test tới ESP32-S3',
+                    res.ok
+                        ? 'Đã gửi thử tất cả kênh (${res.summary})'
+                        : 'Đã gửi lệnh test tới ESP32-S3',
                   );
                 }
               },
@@ -426,7 +506,9 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                 if (mounted) {
                   showHearthToast(
                     context,
-                    count >= 0 ? 'Đã đồng bộ $count người nhận' : 'Không kết nối được máy chủ cảnh báo',
+                    count >= 0
+                        ? 'Đã đồng bộ $count người nhận'
+                        : 'Không kết nối được máy chủ cảnh báo',
                     critical: count < 0,
                   );
                 }
@@ -455,15 +537,26 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
           children: [
             Text(s.s8FirmwareOta, style: Theme.of(ctx).textTheme.titleLarge),
             const SizedBox(height: 8),
-            Text('Current firmware: ${room.firmwareVersion}', style: Theme.of(ctx).textTheme.bodyMedium),
+            Text(
+              'Current firmware: ${room.firmwareVersion}',
+              style: Theme.of(ctx).textTheme.bodyMedium,
+            ),
             const SizedBox(height: 14),
             HearthPrimaryButton(
               label: 'OTA Latest (GitHub Releases)',
               icon: Icons.system_update_alt_rounded,
               onPressed: () async {
-                final sent = await widget.ctrl.hardware.sendCommand('OTA_LATEST', overrideLanIp: room.lanIp);
+                final sent = await widget.ctrl.hardware.sendCommand(
+                  'OTA_LATEST',
+                  overrideLanIp: room.lanIp,
+                );
                 if (!sent) {
-                  if (ctx.mounted) showHearthToast(ctx, widget.ctrl.s.s8CommandFailed, critical: true);
+                  if (ctx.mounted)
+                    showHearthToast(
+                      ctx,
+                      widget.ctrl.s.s8CommandFailed,
+                      critical: true,
+                    );
                   return;
                 }
                 if (ctx.mounted) {
@@ -481,7 +574,8 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                 icon: Icons.open_in_browser_rounded,
                 onPressed: () async {
                   final uri = Uri.parse('http://${room.lanIp}/update');
-                  if (await canLaunchUrl(uri)) await launchUrl(uri, mode: LaunchMode.externalApplication);
+                  if (await canLaunchUrl(uri))
+                    await launchUrl(uri, mode: LaunchMode.externalApplication);
                 },
               ),
               const SizedBox(height: 12),
@@ -499,7 +593,10 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
               onPressed: () async {
                 final u = urlCtrl.text.trim();
                 if (u.isNotEmpty) {
-                  await widget.ctrl.hardware.sendCommand('OTA_HTTP:$u', overrideLanIp: room.lanIp);
+                  await widget.ctrl.hardware.sendCommand(
+                    'OTA_HTTP:$u',
+                    overrideLanIp: room.lanIp,
+                  );
                   if (ctx.mounted) Navigator.pop(ctx);
                 }
               },
@@ -511,52 +608,105 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
   }
 
   void _openBlackboxModal(HearthRoom room) async {
-    await widget.ctrl.hardware.sendCommand('GET_HISTORY', overrideLanIp: room.lanIp);
+    final ip = room.lanIp;
+    if (ip != null && ip.isNotEmpty) {
+      final events = await widget.ctrl.hardware.fetchLanEvents(ip);
+      widget.ctrl.hardware.publishBlackboxEvents(events);
+    }
+    await widget.ctrl.hardware.sendCommand('GET_HISTORY', overrideLanIp: ip);
     if (!mounted) return;
     showLiquidGlassAdaptiveModal(
       context: context,
-      builder: (ctx) {
-        final s = widget.ctrl.s;
-        final events = widget.ctrl.blackboxEvents;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(s.s8BlackboxHistory, style: Theme.of(ctx).textTheme.titleLarge),
-            const SizedBox(height: 12),
-            if (events.isEmpty)
-              Text(s.s8NoEventsToday, style: Theme.of(ctx).textTheme.bodyMedium)
-            else
-              ...events.map(
-                (e) => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.history_rounded),
-                  title: Text('Type #${e.type} · ${e.velocityMmS.toStringAsFixed(0)} mm/s'),
-                  subtitle: Text('Motion: ${e.motionPeak}/100 · Dist: ${e.targetDistCm} cm · @${e.uptimeSec}s'),
-                ),
+      builder: (ctx) => ListenableBuilder(
+        listenable: widget.ctrl,
+        builder: (ctx, _) {
+          final s = widget.ctrl.s;
+          final events = widget.ctrl.blackboxEvents;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                s.s8BlackboxHistory,
+                style: Theme.of(ctx).textTheme.titleLarge,
               ),
-            const SizedBox(height: 12),
-            LayoutBuilder(builder: (context, constraints) {
-              final width = constraints.maxWidth >= 420 ? (constraints.maxWidth - 10) / 2 : constraints.maxWidth;
-              return Wrap(spacing: 10, runSpacing: 10, children: [
-                SizedBox(
-                  width: width,
-                  child: HearthSecondaryButton(
-                    label: 'Add Test Event',
-                    onPressed: () => widget.ctrl.hardware.sendCommand('ADD_TEST_EVENT', overrideLanIp: room.lanIp),
+              const SizedBox(height: 12),
+              if (events.isEmpty)
+                Text(
+                  s.s8NoEventsToday,
+                  style: Theme.of(ctx).textTheme.bodyMedium,
+                )
+              else
+                ...events.map(
+                  (e) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.history_rounded),
+                    title: Text(
+                      'Type #${e.type} · ${e.velocityMmS.toStringAsFixed(0)} mm/s',
+                    ),
+                    subtitle: Text(
+                      'Motion: ${e.motionPeak}/100 · Dist: ${e.targetDistCm} cm · @${e.uptimeSec}s',
+                    ),
                   ),
                 ),
-                SizedBox(
-                  width: width,
-                  child: HearthCriticalOutlineButton(
-                    label: 'Clear Flash',
-                    onPressed: () => widget.ctrl.hardware.sendCommand('CLEAR_HISTORY', overrideLanIp: room.lanIp),
-                  ),
-                ),
-              ]);
-            }),
-          ],
-        );
-      },
+              const SizedBox(height: 12),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth >= 420
+                      ? (constraints.maxWidth - 10) / 2
+                      : constraints.maxWidth;
+                  return Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      SizedBox(
+                        width: width,
+                        child: HearthSecondaryButton(
+                          label: 'Add Test Event',
+                          onPressed: () async {
+                            final sent = await widget.ctrl.hardware.sendCommand(
+                              'ADD_TEST_EVENT',
+                              overrideLanIp: room.lanIp,
+                            );
+                            if (!sent || !ctx.mounted) return;
+                            if (room.lanIp != null && room.lanIp!.isNotEmpty) {
+                              final updated = await widget.ctrl.hardware
+                                  .fetchLanEvents(room.lanIp!);
+                              widget.ctrl.hardware.publishBlackboxEvents(
+                                updated,
+                              );
+                            } else {
+                              await Future<void>.delayed(
+                                const Duration(milliseconds: 150),
+                              );
+                              await widget.ctrl.hardware.sendCommand(
+                                'GET_HISTORY',
+                              );
+                            }
+                          },
+                        ),
+                      ),
+                      SizedBox(
+                        width: width,
+                        child: HearthCriticalOutlineButton(
+                          label: 'Clear Flash',
+                          onPressed: () async {
+                            final sent = await widget.ctrl.hardware.sendCommand(
+                              'CLEAR_HISTORY',
+                              overrideLanIp: room.lanIp,
+                            );
+                            if (!sent || !ctx.mounted) return;
+                            widget.ctrl.hardware.publishBlackboxEvents([]);
+                          },
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -574,10 +724,18 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
               label: 'Reboot ESP32-S3',
               icon: Icons.restart_alt_rounded,
               onPressed: () async {
-                final sent = await widget.ctrl.hardware.sendCommand('REBOOT', overrideLanIp: room.lanIp);
+                final sent = await widget.ctrl.hardware.sendCommand(
+                  'REBOOT',
+                  overrideLanIp: room.lanIp,
+                );
                 if (!ctx.mounted) return;
                 Navigator.pop(ctx);
-                if (mounted) showHearthToast(context, sent ? s.s8CommandSent : s.s8CommandFailed, critical: !sent);
+                if (mounted)
+                  showHearthToast(
+                    context,
+                    sent ? s.s8CommandSent : s.s8CommandFailed,
+                    critical: !sent,
+                  );
               },
             ),
             const SizedBox(height: 10),
@@ -585,10 +743,18 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
               label: 'Reset Wi-Fi Credentials',
               icon: Icons.wifi_off_rounded,
               onPressed: () async {
-                final sent = await widget.ctrl.hardware.sendCommand('RESET_NETWORK', overrideLanIp: room.lanIp);
+                final sent = await widget.ctrl.hardware.sendCommand(
+                  'RESET_NETWORK',
+                  overrideLanIp: room.lanIp,
+                );
                 if (!ctx.mounted) return;
                 Navigator.pop(ctx);
-                if (mounted) showHearthToast(context, sent ? s.s8CommandSent : s.s8CommandFailed, critical: !sent);
+                if (mounted)
+                  showHearthToast(
+                    context,
+                    sent ? s.s8CommandSent : s.s8CommandFailed,
+                    critical: !sent,
+                  );
               },
             ),
             const SizedBox(height: 10),
@@ -614,10 +780,18 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                   ),
                 );
                 if (confirmed != true || !ctx.mounted) return;
-                final sent = await widget.ctrl.hardware.sendCommand('FACTORY_RESET', overrideLanIp: room.lanIp);
+                final sent = await widget.ctrl.hardware.sendCommand(
+                  'FACTORY_RESET',
+                  overrideLanIp: room.lanIp,
+                );
                 if (!ctx.mounted) return;
                 Navigator.pop(ctx);
-                if (mounted) showHearthToast(context, sent ? s.s8CommandSent : s.s8CommandFailed, critical: !sent);
+                if (mounted)
+                  showHearthToast(
+                    context,
+                    sent ? s.s8CommandSent : s.s8CommandFailed,
+                    critical: !sent,
+                  );
               },
             ),
           ],
@@ -651,7 +825,10 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
           HearthBanner(
             tone: HearthBannerTone.critical,
             icon: Icons.wifi_off_rounded,
-            title: s.s6OfflineSince(room.name, s.formatClock(room.offlineSince ?? room.lastCheckedAt)),
+            title: s.s6OfflineSince(
+              room.name,
+              s.formatClock(room.offlineSince ?? room.lastCheckedAt),
+            ),
             subtitle: s.s6IssueSummary(room.name),
             action: HearthPrimaryButton(
               label: s.s6ReconnectSensor,
@@ -677,14 +854,19 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                         label: room.status == RoomStatus.occupied
                             ? '${s.s6StatusOccupied} · ${s.formatRelativeTime(room.lastMovementAt)}'
                             : '${s.s6StatusEmpty} · ${s.s6LastPresence(s.formatClock(room.lastMovementAt))}',
-                        color: room.status == RoomStatus.occupied ? p.ok : p.textMuted,
+                        color: room.status == RoomStatus.occupied
+                            ? p.ok
+                            : p.textMuted,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  s.s8OnlineHealth(wifiQuality, s.formatClock(room.lastCheckedAt)),
+                  s.s8OnlineHealth(
+                    wifiQuality,
+                    s.formatClock(room.lastCheckedAt),
+                  ),
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 4),
@@ -719,12 +901,22 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(s.s8LiveHardwareTitle, style: Theme.of(context).textTheme.titleMedium),
-                        Text(s.s8LiveHardwareSub, style: Theme.of(context).textTheme.bodyMedium),
+                        Text(
+                          s.s8LiveHardwareTitle,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          s.s8LiveHardwareSub,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
                       ],
                     ),
                   ),
-                  Icon(_showLiveHardware ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+                  Icon(
+                    _showLiveHardware
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                  ),
                 ],
               ),
               if (_showLiveHardware) ...[
@@ -736,7 +928,9 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                 HearthLiveTelemetryChart(
                   samples: ctrl.telemetryHistory.isNotEmpty
                       ? ctrl.telemetryHistory
-                      : (room.latestTelemetry != null ? [room.latestTelemetry!, room.latestTelemetry!] : []),
+                      : (room.latestTelemetry != null
+                            ? [room.latestTelemetry!, room.latestTelemetry!]
+                            : []),
                   s: s,
                 ),
                 const SizedBox(height: 10),
@@ -749,7 +943,10 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                       expand: false,
                       icon: Icons.sos_rounded,
                       onPressed: () {
-                        ctrl.hardware.sendCommand('PANIC_SOS', overrideLanIp: room.lanIp);
+                        ctrl.hardware.sendCommand(
+                          'PANIC_SOS',
+                          overrideLanIp: room.lanIp,
+                        );
                         ctrl.triggerFallAlert(roomId: room.id, simulated: true);
                       },
                     ),
@@ -758,7 +955,10 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                       expand: false,
                       icon: Icons.straighten_rounded,
                       onPressed: () {
-                        ctrl.hardware.sendCommand('CALIBRATE_FLOOR', overrideLanIp: room.lanIp);
+                        ctrl.hardware.sendCommand(
+                          'CALIBRATE_FLOOR',
+                          overrideLanIp: room.lanIp,
+                        );
                         showHearthToast(context, 'CALIBRATE_FLOOR');
                       },
                     ),
@@ -803,7 +1003,8 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
               _SettingsRow(
                 icon: Icons.tune_rounded,
                 title: s.s8AdjustDetection,
-                subtitle: '${room.floorThresholdMm} mm · ${s.s8AdjustDetectionSub}',
+                subtitle:
+                    '${room.floorThresholdMm} mm · ${s.s8AdjustDetectionSub}',
                 onTap: () => _openAdjustDetectionModal(room),
               ),
               const Divider(height: 1),
@@ -849,7 +1050,10 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
           spacing: 10,
           runSpacing: 4,
           children: [
-            Text(s.s8TodayTimeline, style: Theme.of(context).textTheme.titleMedium),
+            Text(
+              s.s8TodayTimeline,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
             HearthTextLink(
               label: s.s8SeeEarlierDays,
               onPressed: () => widget.onSeeEarlierDays(room.id),
@@ -859,7 +1063,10 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
         const SizedBox(height: 8),
         if (roomEvents.isEmpty)
           LiquidGlassCard(
-            child: Text(s.s8NoEventsToday, style: Theme.of(context).textTheme.bodyLarge),
+            child: Text(
+              s.s8NoEventsToday,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
           )
         else
           LiquidGlassCard(
@@ -867,12 +1074,19 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
               children: List.generate(roomEvents.length, (i) {
                 final ev = roomEvents[i];
                 final isCritical =
-                    ev.type == HearthEventType.fallDetected || ev.type == HearthEventType.sensorOffline;
-                final isOk = ev.type == HearthEventType.fallResolved || ev.type == HearthEventType.testPassed;
-                final dotColor = isCritical ? p.critical : (isOk ? p.ok : p.accent);
+                    ev.type == HearthEventType.fallDetected ||
+                    ev.type == HearthEventType.sensorOffline;
+                final isOk =
+                    ev.type == HearthEventType.fallResolved ||
+                    ev.type == HearthEventType.testPassed;
+                final dotColor = isCritical
+                    ? p.critical
+                    : (isOk ? p.ok : p.accent);
 
                 return Padding(
-                  padding: EdgeInsets.only(bottom: i == roomEvents.length - 1 ? 0 : 14),
+                  padding: EdgeInsets.only(
+                    bottom: i == roomEvents.length - 1 ? 0 : 14,
+                  ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -880,14 +1094,21 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                         width: 52,
                         child: Text(
                           s.formatClock(ev.at),
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.textMuted),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: p.textMuted,
+                          ),
                         ),
                       ),
                       Container(
                         width: 10,
                         height: 10,
                         margin: const EdgeInsets.only(top: 5, right: 12),
-                        decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+                        decoration: BoxDecoration(
+                          color: dotColor,
+                          shape: BoxShape.circle,
+                        ),
                       ),
                       Expanded(
                         child: Column(
@@ -895,15 +1116,28 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
                           children: [
                             Text(
                               s.eventTitle(ev, ctrl.personName),
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text),
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: p.text,
+                              ),
                             ),
                             if (ev.outcome != null)
                               Text(
                                 s.outcomeLabel(ev.outcome!, ctrl.personName),
-                                style: TextStyle(fontSize: 14.5, color: p.textMuted),
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  color: p.textMuted,
+                                ),
                               ),
                             if (ev.note != null && ev.note!.isNotEmpty)
-                              Text(ev.note!, style: TextStyle(fontSize: 14, color: p.textMuted)),
+                              Text(
+                                ev.note!,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: p.textMuted,
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -985,9 +1219,7 @@ class _S8RoomDetailScreenState extends State<S8RoomDetailScreen> {
     }
 
     return Scaffold(
-      body: LiquidGlassBackdrop(
-        child: SafeArea(child: content),
-      ),
+      body: LiquidGlassBackdrop(child: SafeArea(child: content)),
     );
   }
 }
@@ -1022,9 +1254,19 @@ class _SettingsRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: p.text)),
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: p.text,
+                      ),
+                    ),
                     const SizedBox(height: 2),
-                    Text(subtitle, style: TextStyle(fontSize: 14, color: p.textMuted)),
+                    Text(
+                      subtitle,
+                      style: TextStyle(fontSize: 14, color: p.textMuted),
+                    ),
                   ],
                 ),
               ),

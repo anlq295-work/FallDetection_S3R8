@@ -1072,6 +1072,7 @@ class _MainShellScreenState extends State<MainShellScreen> {
                   ),
                   const SizedBox(height: 10),
                   Wrap(
+                    alignment: WrapAlignment.center,
                     spacing: 8,
                     runSpacing: 8,
                     children: AppLanguage.values
@@ -1090,23 +1091,29 @@ class _MainShellScreenState extends State<MainShellScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children:
-                        [
-                              (ThemeMode.system, s.themeSystem),
-                              (ThemeMode.light, s.themeLight),
-                              (ThemeMode.dark, s.themeDark),
-                            ]
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final options = [
+                        (ThemeMode.system, s.themeSystem),
+                        (ThemeMode.light, s.themeLight),
+                        (ThemeMode.dark, s.themeDark),
+                      ];
+                      return Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: options
                             .map(
                               (option) => ChoiceChip(
+                                showCheckmark: false,
                                 label: Text(option.$2),
                                 selected: ctrl.themeMode == option.$1,
                                 onSelected: (_) => ctrl.setThemeMode(option.$1),
                               ),
                             )
                             .toList(),
+                      );
+                    },
                   ),
                 ],
               ),

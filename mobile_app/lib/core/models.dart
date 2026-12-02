@@ -141,17 +141,13 @@ enum AlarmSoundLevel {
   }
 }
 
-enum ConnectionTransport {
-  disconnected,
-  ble,
-  wifiLan,
-  simulated,
-}
+enum ConnectionTransport { disconnected, ble, wifiLan, simulated }
 
 class TelemetrySnapshot {
   final String deviceId;
   final int heartbeatSec;
-  final String state; // NORMAL, SUSPECTED, PRE_ALARM, ALERT, ACK, RESOLVED, FAULT
+  final String
+  state; // NORMAL, SUSPECTED, PRE_ALARM, ALERT, ACK, RESOLVED, FAULT
   final String postureClass; // STAND, SIT, LIE, FALL
   final double confidence;
   final int tofHeightMm;
@@ -160,10 +156,15 @@ class TelemetrySnapshot {
   final int radarTargetDistanceCm;
   final double dropRateMmS;
   final bool pirActive;
+  final bool? tofHealthy;
+  final bool? radarHealthy;
   final String ipAddress;
   final int rssi;
   final int uptimeSec;
   final String firmwareVersion;
+  final double batteryVoltage;
+  final int batteryPercent;
+  final bool batteryLow;
   final DateTime receivedAt;
 
   const TelemetrySnapshot({
@@ -178,10 +179,15 @@ class TelemetrySnapshot {
     this.radarTargetDistanceCm = 0,
     this.dropRateMmS = 0,
     this.pirActive = false,
+    this.tofHealthy,
+    this.radarHealthy,
     this.ipAddress = '0.0.0.0',
     this.rssi = -56,
     this.uptimeSec = 0,
     this.firmwareVersion = kFirmwareDefaultVersion,
+    this.batteryVoltage = 0,
+    this.batteryPercent = 0,
+    this.batteryLow = false,
     required this.receivedAt,
   });
 
@@ -198,10 +204,22 @@ class TelemetrySnapshot {
       radarTargetDistanceCm: ((json['rd'] as num?) ?? 0).toInt(),
       dropRateMmS: ((json['dr'] as num?) ?? 0).toDouble(),
       pirActive: (json['pir'] == 1 || json['pir'] == true),
+      tofHealthy: json.containsKey('tof_ok')
+          ? json['tof_ok'] == 1 || json['tof_ok'] == true
+          : null,
+      radarHealthy: json.containsKey('radar_ok')
+          ? json['radar_ok'] == 1 || json['radar_ok'] == true
+          : null,
       ipAddress: (json['ip'] ?? '0.0.0.0').toString(),
       rssi: ((json['rssi'] as num?) ?? 0).toInt(),
       uptimeSec: ((json['uptime'] as num?) ?? 0).toInt(),
       firmwareVersion: (json['ver'] ?? kFirmwareDefaultVersion).toString(),
+      batteryVoltage:
+          ((json['vbat'] ?? json['battery_v']) as num?)?.toDouble() ?? 0,
+      batteryPercent:
+          ((json['bp'] ?? json['battery_pct']) as num?)?.toInt() ?? 0,
+      batteryLow:
+          json['bl'] == 1 || json['bl'] == true || json['battery_low'] == true,
       receivedAt: DateTime.now(),
     );
   }
@@ -210,7 +228,9 @@ class TelemetrySnapshot {
   bool get isPersonPresent =>
       pirActive ||
       radarMotion >= 12 ||
-      (radarStatic >= 15 && radarTargetDistanceCm > 0 && radarTargetDistanceCm < 400);
+      (radarStatic >= 15 &&
+          radarTargetDistanceCm > 0 &&
+          radarTargetDistanceCm < 400);
 }
 
 class BlackboxEvent {
@@ -260,9 +280,11 @@ class HearthRoom {
   final int nightEndHour;
   final int nightEndMinute;
   final int floorThresholdMm;
-  final int inactivityLimitMinutes; // 0 = off; e.g. 30 min bathroom lingering / inactivity alert
+  final int
+  inactivityLimitMinutes; // 0 = off; e.g. 30 min bathroom lingering / inactivity alert
   final String firmwareVersion;
   final TelemetrySnapshot? latestTelemetry;
+  final bool isDemo;
 
   const HearthRoom({
     required this.id,
@@ -288,6 +310,7 @@ class HearthRoom {
     this.inactivityLimitMinutes = 30,
     this.firmwareVersion = kFirmwareDefaultVersion,
     this.latestTelemetry,
+    this.isDemo = false,
   });
 
   HearthRoom copyWith({
@@ -314,6 +337,7 @@ class HearthRoom {
     int? inactivityLimitMinutes,
     String? firmwareVersion,
     TelemetrySnapshot? latestTelemetry,
+    bool? isDemo,
   }) {
     return HearthRoom(
       id: id,
@@ -321,7 +345,9 @@ class HearthRoom {
       type: type ?? this.type,
       status: status ?? this.status,
       lastMovementAt: lastMovementAt ?? this.lastMovementAt,
-      offlineSince: clearOfflineSince ? null : (offlineSince ?? this.offlineSince),
+      offlineSince: clearOfflineSince
+          ? null
+          : (offlineSince ?? this.offlineSince),
       sensorId: sensorId ?? this.sensorId,
       bleDeviceId: bleDeviceId ?? this.bleDeviceId,
       lanIp: lanIp ?? this.lanIp,
@@ -336,51 +362,60 @@ class HearthRoom {
       nightEndHour: nightEndHour ?? this.nightEndHour,
       nightEndMinute: nightEndMinute ?? this.nightEndMinute,
       floorThresholdMm: floorThresholdMm ?? this.floorThresholdMm,
-      inactivityLimitMinutes: inactivityLimitMinutes ?? this.inactivityLimitMinutes,
+      inactivityLimitMinutes:
+          inactivityLimitMinutes ?? this.inactivityLimitMinutes,
       firmwareVersion: firmwareVersion ?? this.firmwareVersion,
       latestTelemetry: latestTelemetry ?? this.latestTelemetry,
+      isDemo: isDemo ?? this.isDemo,
     );
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'type': type.id,
-        'status': status.name,
-        'lastMovementAt': lastMovementAt.toIso8601String(),
-        'offlineSince': offlineSince?.toIso8601String(),
-        'sensorId': sensorId,
-        'bleDeviceId': bleDeviceId,
-        'lanIp': lanIp,
-        'wifiSsid': wifiSsid,
-        'wifiRssi': wifiRssi,
-        'lastCheckedAt': lastCheckedAt.toIso8601String(),
-        'alarmVolume': alarmVolume.name,
-        'buzzerActiveHigh': buzzerActiveHigh,
-        'nightlightEnabled': nightlightEnabled,
-        'nightStartHour': nightStartHour,
-        'nightStartMinute': nightStartMinute,
-        'nightEndHour': nightEndHour,
-        'nightEndMinute': nightEndMinute,
-        'floorThresholdMm': floorThresholdMm,
-        'inactivityLimitMinutes': inactivityLimitMinutes,
-        'firmwareVersion': firmwareVersion,
-      };
+    'id': id,
+    'name': name,
+    'type': type.id,
+    'status': status.name,
+    'lastMovementAt': lastMovementAt.toIso8601String(),
+    'offlineSince': offlineSince?.toIso8601String(),
+    'sensorId': sensorId,
+    'bleDeviceId': bleDeviceId,
+    'lanIp': lanIp,
+    'wifiSsid': wifiSsid,
+    'wifiRssi': wifiRssi,
+    'lastCheckedAt': lastCheckedAt.toIso8601String(),
+    'alarmVolume': alarmVolume.name,
+    'buzzerActiveHigh': buzzerActiveHigh,
+    'nightlightEnabled': nightlightEnabled,
+    'nightStartHour': nightStartHour,
+    'nightStartMinute': nightStartMinute,
+    'nightEndHour': nightEndHour,
+    'nightEndMinute': nightEndMinute,
+    'floorThresholdMm': floorThresholdMm,
+    'inactivityLimitMinutes': inactivityLimitMinutes,
+    'firmwareVersion': firmwareVersion,
+    'isDemo': isDemo,
+  };
 
   factory HearthRoom.fromJson(Map<String, dynamic> json) {
     return HearthRoom(
-      id: json['id']?.toString() ?? 'room_${DateTime.now().millisecondsSinceEpoch}',
+      id:
+          json['id']?.toString() ??
+          'room_${DateTime.now().millisecondsSinceEpoch}',
       name: json['name']?.toString() ?? '',
       type: RoomType.fromId(json['type']?.toString()),
       status: RoomStatus.fromName(json['status']?.toString()),
-      lastMovementAt: DateTime.tryParse(json['lastMovementAt']?.toString() ?? '') ?? DateTime.now(),
+      lastMovementAt:
+          DateTime.tryParse(json['lastMovementAt']?.toString() ?? '') ??
+          DateTime.now(),
       offlineSince: DateTime.tryParse(json['offlineSince']?.toString() ?? ''),
       sensorId: json['sensorId']?.toString() ?? 'S3R8',
       bleDeviceId: json['bleDeviceId']?.toString(),
       lanIp: json['lanIp']?.toString(),
       wifiSsid: json['wifiSsid']?.toString() ?? '',
       wifiRssi: ((json['wifiRssi'] as num?) ?? -55).toInt(),
-      lastCheckedAt: DateTime.tryParse(json['lastCheckedAt']?.toString() ?? '') ?? DateTime.now(),
+      lastCheckedAt:
+          DateTime.tryParse(json['lastCheckedAt']?.toString() ?? '') ??
+          DateTime.now(),
       alarmVolume: AlarmSoundLevel.fromName(json['alarmVolume']?.toString()),
       buzzerActiveHigh: json['buzzerActiveHigh'] == true,
       nightlightEnabled: json['nightlightEnabled'] != false,
@@ -389,8 +424,11 @@ class HearthRoom {
       nightEndHour: ((json['nightEndHour'] as num?) ?? 7).toInt(),
       nightEndMinute: ((json['nightEndMinute'] as num?) ?? 0).toInt(),
       floorThresholdMm: ((json['floorThresholdMm'] as num?) ?? 450).toInt(),
-      inactivityLimitMinutes: ((json['inactivityLimitMinutes'] as num?) ?? 30).toInt(),
-      firmwareVersion: json['firmwareVersion']?.toString() ?? kFirmwareDefaultVersion,
+      inactivityLimitMinutes: ((json['inactivityLimitMinutes'] as num?) ?? 30)
+          .toInt(),
+      firmwareVersion:
+          json['firmwareVersion']?.toString() ?? kFirmwareDefaultVersion,
+      isDemo: json['isDemo'] == true,
     );
   }
 }
@@ -419,26 +457,30 @@ class HearthEvent {
   });
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'roomId': roomId,
-        'roomName': roomName,
-        'type': type.name,
-        'at': at.toIso8601String(),
-        'outcome': outcome?.name,
-        'falseAlarmReason': falseAlarmReason?.name,
-        'resolvedBy': resolvedBy,
-        'note': note,
-      };
+    'id': id,
+    'roomId': roomId,
+    'roomName': roomName,
+    'type': type.name,
+    'at': at.toIso8601String(),
+    'outcome': outcome?.name,
+    'falseAlarmReason': falseAlarmReason?.name,
+    'resolvedBy': resolvedBy,
+    'note': note,
+  };
 
   factory HearthEvent.fromJson(Map<String, dynamic> json) {
     return HearthEvent(
-      id: json['id']?.toString() ?? 'evt_${DateTime.now().millisecondsSinceEpoch}',
+      id:
+          json['id']?.toString() ??
+          'evt_${DateTime.now().millisecondsSinceEpoch}',
       roomId: json['roomId']?.toString() ?? '',
       roomName: json['roomName']?.toString() ?? '',
       type: HearthEventType.fromName(json['type']?.toString()),
       at: DateTime.tryParse(json['at']?.toString() ?? '') ?? DateTime.now(),
       outcome: FallResolutionOutcome.fromName(json['outcome']?.toString()),
-      falseAlarmReason: FalseAlarmReason.fromName(json['falseAlarmReason']?.toString()),
+      falseAlarmReason: FalseAlarmReason.fromName(
+        json['falseAlarmReason']?.toString(),
+      ),
       resolvedBy: json['resolvedBy']?.toString(),
       note: json['note']?.toString(),
     );
@@ -503,31 +545,38 @@ class AlertContact {
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'phone': phone,
-        'telegramPhone': telegramPhone,
-        'telegramChatId': telegramChatId,
-        'telegramUsername': telegramUsername,
-        'isPrimaryUser': isPrimaryUser,
-        'joined': joined,
-        'notifyTelegram': notifyTelegram,
-        'notifySms': notifySms,
-        'notifyCall': notifyCall,
-        'notifyApp': notifyApp,
-      };
+    'id': id,
+    'name': name,
+    'phone': phone,
+    'telegramPhone': telegramPhone,
+    'telegramChatId': telegramChatId,
+    'telegramUsername': telegramUsername,
+    'isPrimaryUser': isPrimaryUser,
+    'joined': joined,
+    'notifyTelegram': notifyTelegram,
+    'notifySms': notifySms,
+    'notifyCall': notifyCall,
+    'notifyApp': notifyApp,
+  };
 
   factory AlertContact.fromJson(Map<String, dynamic> json) {
     return AlertContact(
-      id: json['id']?.toString() ?? 'c_${DateTime.now().millisecondsSinceEpoch}',
+      id:
+          json['id']?.toString() ??
+          'c_${DateTime.now().millisecondsSinceEpoch}',
       name: json['name']?.toString() ?? '',
       phone: json['phone']?.toString() ?? '',
       telegramPhone: json['telegramPhone']?.toString() ?? '',
-      telegramChatId: (json['telegramChatId'] ?? json['telegram_chat_id'] ?? '').toString(),
-      telegramUsername: (json['telegramUsername'] ?? json['telegram_username'] ?? '').toString(),
-      isPrimaryUser: json['isPrimaryUser'] == true || json['is_primary'] == true,
+      telegramChatId: (json['telegramChatId'] ?? json['telegram_chat_id'] ?? '')
+          .toString(),
+      telegramUsername:
+          (json['telegramUsername'] ?? json['telegram_username'] ?? '')
+              .toString(),
+      isPrimaryUser:
+          json['isPrimaryUser'] == true || json['is_primary'] == true,
       joined: json['joined'] == true || json['enabled'] == true,
-      notifyTelegram: json['notifyTelegram'] != false && json['notify_telegram'] != false,
+      notifyTelegram:
+          json['notifyTelegram'] != false && json['notify_telegram'] != false,
       notifySms: json['notifySms'] != false && json['notify_sms'] != false,
       notifyCall: json['notifyCall'] != false && json['notify_call'] != false,
       notifyApp: json['notifyApp'] != false,
@@ -553,27 +602,31 @@ class MedicationReminder {
   });
 
   MedicationReminder copyWith({bool? takenToday}) => MedicationReminder(
-        id: id,
-        name: name,
-        dosage: dosage,
-        hour: hour,
-        minute: minute,
-        takenToday: takenToday ?? this.takenToday,
-      );
+    id: id,
+    name: name,
+    dosage: dosage,
+    hour: hour,
+    minute: minute,
+    takenToday: takenToday ?? this.takenToday,
+  );
 
-  String get formattedTime => '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+  String get formattedTime =>
+      '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'name': name,
-        'dosage': dosage,
-        'hour': hour,
-        'minute': minute,
-        'takenToday': takenToday,
-      };
+    'id': id,
+    'name': name,
+    'dosage': dosage,
+    'hour': hour,
+    'minute': minute,
+    'takenToday': takenToday,
+  };
 
-  factory MedicationReminder.fromJson(Map<String, dynamic> json) => MedicationReminder(
-        id: json['id']?.toString() ?? 'med_${DateTime.now().millisecondsSinceEpoch}',
+  factory MedicationReminder.fromJson(Map<String, dynamic> json) =>
+      MedicationReminder(
+        id:
+            json['id']?.toString() ??
+            'med_${DateTime.now().millisecondsSinceEpoch}',
         name: json['name']?.toString() ?? '',
         dosage: json['dosage']?.toString() ?? '',
         hour: ((json['hour'] as num?) ?? 8).toInt(),
@@ -655,7 +708,8 @@ class ActiveFallAlert {
       simulated: simulated,
       telemetry: telemetry ?? this.telemetry,
       remoteAlertId: remoteAlertId ?? this.remoteAlertId,
-      remoteDispatchSummary: remoteDispatchSummary ?? this.remoteDispatchSummary,
+      remoteDispatchSummary:
+          remoteDispatchSummary ?? this.remoteDispatchSummary,
     );
   }
 }
@@ -673,7 +727,8 @@ class ElderlyMedicalProfile {
   final String personPhone;
   final String insuranceId;
   final String homeAddress;
-  final String doorLockboxCode; // For paramedics / neighbors arriving during a fall
+  final String
+  doorLockboxCode; // For paramedics / neighbors arriving during a fall
 
   const ElderlyMedicalProfile({
     this.fullName = '',
@@ -721,19 +776,19 @@ class ElderlyMedicalProfile {
   }
 
   Map<String, dynamic> toJson() => {
-        'fullName': fullName,
-        'age': age,
-        'bloodType': bloodType,
-        'conditions': conditions,
-        'medications': medications,
-        'allergies': allergies,
-        'primaryDoctor': primaryDoctor,
-        'doctorPhone': doctorPhone,
-        'personPhone': personPhone,
-        'insuranceId': insuranceId,
-        'homeAddress': homeAddress,
-        'doorLockboxCode': doorLockboxCode,
-      };
+    'fullName': fullName,
+    'age': age,
+    'bloodType': bloodType,
+    'conditions': conditions,
+    'medications': medications,
+    'allergies': allergies,
+    'primaryDoctor': primaryDoctor,
+    'doctorPhone': doctorPhone,
+    'personPhone': personPhone,
+    'insuranceId': insuranceId,
+    'homeAddress': homeAddress,
+    'doorLockboxCode': doorLockboxCode,
+  };
 
   factory ElderlyMedicalProfile.fromJson(Map<String, dynamic> json) {
     return ElderlyMedicalProfile(
@@ -755,7 +810,9 @@ class ElderlyMedicalProfile {
   String encode() => jsonEncode(toJson());
   static ElderlyMedicalProfile decode(String raw) {
     try {
-      return ElderlyMedicalProfile.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      return ElderlyMedicalProfile.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
     } catch (_) {
       return const ElderlyMedicalProfile();
     }
