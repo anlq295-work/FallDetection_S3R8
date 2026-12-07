@@ -62,26 +62,28 @@ const cl=(x,a,b)=>x<a?a:x>b?b:x, smooth=u=>u*u*(3-2*u), easeIn=u=>Math.pow(u,1.8
 function RNG(seed){let a=seed>>>0;const u=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
  return{u,r:(x,y)=>x+(y-x)*u(),g:(m,s)=>m+s*Math.sqrt(-2*Math.log(u()+1e-12))*Math.cos(6.2831853*u())}}
 const V=(x,u)=>typeof x=="function"?x(u):Array.isArray(x)?x[0]+(x[1]-x[0])*u:x;
-class Tr{constructor(d,dir){this.f=[];this.d=d;this.dir=dir==null?Math.PI:dir}
- seg(dur,h0,h1,o={}){if(h1==null)h1=h0;const sh=o.sh||smooth,age=AGE(PRM.age),kk=o.post=="FALL"?PRM.fall*age.fall:o.post=="TRANSITION"?PRM.up*age.up:1,n=Math.max(1,Math.round(dur/kk*HZ)),d0=this.d,d1=o.d1==null?d0:o.d1;
+class Tr{constructor(d,dir,depth=0){this.f=[];this.d=d;this.dir=dir==null?Math.PI:dir;this.depth=depth}
+ seg(dur,h0,h1,o={}){if(h1==null)h1=h0;const sh=o.sh||smooth,age=AGE(PRM.age),kk=o.post=="FALL"?PRM.fall*age.fall:o.post=="TRANSITION"?PRM.up*age.up:1,n=Math.max(1,Math.round(dur/kk*HZ)),d0=this.d,d1=o.d1==null?d0:o.d1,z0=this.depth,z1=o.z1==null?z0:o.z1,dir0=this.dir,dir1=o.dir==null?dir0:o.dir,dirDelta=((dir1-dir0+Math.PI*3)%(2*Math.PI))-Math.PI;
   for(let i=0;i<n;i++){const u=(i+1)/n,t=this.f.length*DT;
+   const x=d0+(d1-d0)*u,z=z0+(z1-z0)*u;
    this.f.push({h:h0+(h1-h0)*sh(u)+(o.bob||0)*Math.sin(6.2832*(o.bf||1.8)*(o.post=="WALK"?PRM.walk*age.walk:1)*t),m:V(o.mot==null?3:o.mot,u)*(o.post=="WALK"?.7+.3*PRM.walk*age.walk:1),
-    s:(V(o.sta==null?30:o.sta,u)+(o.br||0)*Math.sin(6.2832*.27*t))*(.75+.25*PRM.kg/70),d:d0+(d1-d0)*u,post:o.post||"STAND"})}
-  this.d=d1;return this}}
-const P=R=>{const H=PRM.h*10;return{H:H/1000,stand:H*R.r(.80,.84),sit:H*R.r(.47,.53),lie:R.r(150,300)*(.85+.15*PRM.kg/70),bed:R.r(520,700),dist:R.r(150,380)}};
+    s:(V(o.sta==null?30:o.sta,u)+(o.br||0)*Math.sin(6.2832*.27*t))*(.75+.25*PRM.kg/70),d:Math.hypot(x,z),x,depth:z,dir:dir0+dirDelta*u,post:o.post||"STAND"})}
+  this.d=d1;this.depth=z1;this.dir=dir1;return this}}
+const P=R=>{const H=PRM.h*10;return{H:H/1000,stand:H*R.r(.80,.84),sit:H*R.r(.47,.53),lie:R.r(150,300)*(.85+.15*PRM.kg/70),bed:R.r(520,700),dist:R.r(40,560),depth:R.r(-170,170)}};
 const lieRest=(t,R,p,d)=>t.seg(d,p.lie,p.lie,{mot:R.r(0,6),sta:R.r(28,48),post:"LIE",br:5});
 function sitDown(t,R,p){t.seg(5,p.stand,p.stand,{mot:4,sta:55});t.seg(R.r(1.2,2.5),p.stand,p.sit,{mot:[35,50],sta:[55,65],post:"TRANSITION"});return t}
-function fallCore(R,p,kind,pre){const A={forward:Math.PI,backward:0,side:Math.PI/2}[kind]+(R.u()-.5)*1.1,t=new Tr(p.dist,A);
- if(pre=="walk")t.seg(R.r(4,6),p.stand,p.stand,{mot:R.r(50,80),sta:15,post:"WALK",bob:25});else t.seg(R.r(4,6),p.stand,p.stand,{mot:5,sta:55});
+function fallCore(R,p,kind,pre){const A={forward:Math.PI,backward:0,side:Math.PI/2}[kind]+(R.u()-.5)*1.1,t=new Tr(p.dist,A,p.depth);
+ if(pre=="walk")t.seg(R.r(4,6),p.stand,p.stand,{mot:R.r(50,80),sta:15,d1:cl(t.d+R.r(-80,80),35,565),z1:cl(t.depth+R.r(-60,60),-180,180),dir:A+(R.u()-.5)*1.4,post:"WALK",bob:25});else t.seg(R.r(4,6),p.stand,p.stand,{mot:5,sta:55});
  const dd={forward:-R.r(25,60),backward:R.r(25,60),side:R.r(-12,12)}[kind],pk=Math.min(100,R.r(72,100)*(.8+.4*PRM.kg/70));
- t.seg(R.r(.35,.8),p.stand,p.lie,{sh:easeIn,mot:u=>40+(pk-40)*u,sta:[20,12],d1:t.d+dd,post:"FALL"});
+ t.seg(R.r(.35,.8),p.stand,p.lie,{sh:easeIn,mot:u=>40+(pk-40)*u,sta:[20,12],d1:cl(t.d+dd,35,565),post:"FALL"});
  t.seg(.25,p.lie,p.lie,{mot:pk,sta:15,post:"FALL"});
  t.seg(1.2,p.lie,p.lie,{mot:u=>pk*Math.pow(1-u,2)+4,sta:[18,30],post:"LIE"});return t}
 const mkFall=(k,pre)=>(R,p)=>{const t=fallCore(R,p,k,pre||"walk");lieRest(t,R,p,30);return t};
+const mkWalk=(R,p,count=7)=>{const t=new Tr(p.dist,R.r(-Math.PI,Math.PI),p.depth);let x=t.d,z=t.depth;for(let i=0;i<count;i++){const nx=cl(x+R.r(-280,280),35,565),nz=cl(z+R.r(-130,130),-180,180),travel=Math.atan2(nz-z,nx-x),heading=travel+(R.u()-.5)*1.2,turn=R.r(-1.8,1.8);t.seg(R.r(4,7),p.stand,p.stand,{mot:R.r(35,70),sta:R.r(8,22),d1:nx,z1:nz,dir:heading,post:"WALK",bob:10,bf:R.r(1.5,1.9)});x=nx;z=nz;t.seg(R.r(.12,.35),p.stand,p.stand,{mot:R.r(4,10),sta:R.r(35,50),d1:x,z1:z,dir:heading+turn,post:"STAND"});}return t};
 const SC={
- STAND:["NONE","Đứng yên",(R,p)=>new Tr(p.dist).seg(30,p.stand,p.stand,{mot:R.r(2,8),sta:R.r(45,75),bob:6,bf:.3})],
- WALK:["NONE","Đi lại",(R,p)=>{const t=new Tr(p.dist);for(let i=0;i<4;i++)t.seg(R.r(4,6),p.stand,p.stand,{mot:R.r(50,85),sta:R.r(8,28),d1:cl(t.d+R.r(-120,120),100,450),post:"WALK",bob:25,bf:R.r(1.6,2)});return t}],
- SIT:["NONE","Ngồi xuống rồi ngồi yên",(R,p)=>sitDown(new Tr(p.dist),R,p).seg(25,p.sit,p.sit,{mot:R.r(3,12),sta:R.r(45,75),post:"SIT",bob:8,bf:.3})],
+ STAND:["NONE","Đứng yên",(R,p)=>new Tr(p.dist,Math.PI,p.depth).seg(30,p.stand,p.stand,{mot:R.r(2,8),sta:R.r(45,75),bob:6,bf:.3})],
+ WALK:["NONE","Đi bộ ngẫu nhiên trong phòng",(R,p)=>mkWalk(R,p)],
+ SIT:["NONE","Ngồi xuống rồi ngồi yên",(R,p)=>sitDown(new Tr(p.dist,Math.PI,p.depth),R,p).seg(25,p.sit,p.sit,{mot:R.r(3,12),sta:R.r(45,75),post:"SIT",bob:8,bf:.3})],
  SIT_THEN_STAND:["NONE","Ngồi rồi đứng lên",(R,p)=>sitDown(new Tr(p.dist),R,p).seg(12,p.sit,p.sit,{mot:6,sta:60,post:"SIT"}).seg(R.r(1.5,2.5),p.sit,p.stand,{mot:[40,60],sta:[50,30],post:"TRANSITION"}).seg(8,p.stand,p.stand,{mot:4,sta:55})],
  HARD_SIT:["NONE","Ngồi phịch xuống ghế (SIT rejection)",(R,p)=>{const t=new Tr(p.dist),pk=R.r(60,80);t.seg(5,p.stand,p.stand,{mot:4,sta:55});t.seg(R.r(.5,.75),p.stand,p.sit,{sh:easeIn,mot:[35,pk],sta:40,post:"TRANSITION"});t.seg(1,p.sit,p.sit,{mot:u=>pk*Math.pow(1-u,2)+6,sta:50,post:"SIT"});return t.seg(20,p.sit,p.sit,{mot:R.r(3,10),sta:R.r(45,70),post:"SIT"})}],
  BEND_PICKUP:["NONE","Cúi nhặt đồ",(R,p)=>{const t=new Tr(p.dist),lo=p.stand*R.r(.45,.6);t.seg(4,p.stand,p.stand,{mot:5,sta:55});t.seg(R.r(.8,1.3),p.stand,lo,{mot:[40,65],sta:40,post:"TRANSITION"});t.seg(R.r(1,2),lo,lo,{mot:R.r(15,35),sta:50,post:"TRANSITION"});t.seg(R.r(1,1.5),lo,p.stand,{mot:[45,60],sta:40,post:"TRANSITION"});return t.seg(8,p.stand,p.stand,{mot:4,sta:55})}],
@@ -98,15 +100,15 @@ const SC={
  FALL_THEN_MOVE:["FALL_REJECTED","Ngã rồi di chuyển ngay → SUSPECTED → NORMAL",(R,p)=>{const t=fallCore(R,p,"side","walk");t.seg(5,p.lie,p.lie+R.r(30,120),{mot:R.r(35,60),sta:25,post:"LIE"});lieRest(t,R,p,9);return t}],
  SLOW_FALL_FAINT:["SLOW_FALL","Ngất lịm / gục chậm, không có đỉnh va chạm",(R,p)=>{const t=new Tr(p.dist);t.seg(5,p.stand,p.stand,{mot:R.r(3,10),sta:55});t.seg(R.r(3,5),p.stand,p.lie,{mot:[15,R.r(25,38)],sta:[40,25],post:"FALL"});t.seg(28,p.lie,p.lie,{mot:R.r(0,4),sta:R.r(26,44),post:"LIE",br:5});return t}]
 };
-function sense(tr,R){const out=[];let last=tr.f[0].h|0,held=null,pu=-1,tofFiltered=last,mFiltered=0,sFiltered=0,dFiltered=tr.d;
- tr.f.forEach((f,i)=>{const t=i*DT,ab=f.post=="ABSENT";let tof;
-  if(R.u()<.004*PRM.noise)tof=last;else{const raw=f.h+R.g(0,10*PRM.noise);tofFiltered+=(raw-tofFiltered)*.42;tof=tofFiltered;if(!ab&&R.u()<.0005*PRM.noise)tof+=(R.u()<.5?-1:1)*R.r(200,500)}
+function sense(tr,R){const out=[];let last=tr.f[0].h|0,held=null,pu=-1,tofFiltered=last,mFiltered=0,sFiltered=0,dFiltered=tr.f[0].d;
+ tr.f.forEach((f,i)=>{const t=i*DT,ab=f.post=="ABSENT",inRoom=f.d>=35&&f.d<=350&&Math.abs(f.depth)<=Math.min(180,f.d*.7);let tof;
+  if(ab||!inRoom){tofFiltered=4000;tof=4000}else{const raw=f.h+R.g(0,10*PRM.noise);tofFiltered+=(raw-tofFiltered)*.42;tof=tofFiltered;if(R.u()<.0005*PRM.noise)tof+=(R.u()<.5?-1:1)*R.r(200,500)}
   tof=Math.round(cl(tof,0,4000));last=tof;
-  const sample=ab?[0,0,0]:[f.m+R.g(0,1.5*PRM.noise),f.s+R.g(0,1.5*PRM.noise),f.d+R.g(0,3*PRM.noise)];
+  const sample=ab||!inRoom?[0,0,0]:[f.m+R.g(0,1.5*PRM.noise),f.s+R.g(0,1.5*PRM.noise),f.d+R.g(0,3*PRM.noise)];
   mFiltered+=(sample[0]-mFiltered)*.55;sFiltered+=(sample[1]-sFiltered)*.55;dFiltered+=(sample[2]-dFiltered)*.5;
   if(i%2==0||!held)held=[Math.round(cl(mFiltered,0,100)),Math.round(cl(sFiltered,0,100)),Math.round(cl(dFiltered,0,600))];
   if(held[0]>=20)pu=t+2;
-  out.push({t,tof,m:held[0],s:held[1],d:held[2],pir:+(t<=pu),post:f.post,h:f.h,dd:f.d,dir:tr.dir})});return out}
+  out.push({t,tof,m:held[0],s:held[1],d:held[2],pir:+(t<=pu),post:f.post,h:f.h,dd:f.d,x:f.x,depth:f.depth,dir:f.dir})});return out}
 function feat(fr,i){let m=0,s=0;for(let k=i-WIN+1;k<=i;k++){m=Math.max(m,fr[k].m);s=Math.max(s,fr[k].s)}
  let a=0,b=0;for(let k=0;k<5;k++){a+=fr[i-WIN+1+k].tof;b+=fr[i-k].tof}
  return{m,s,drop:(a-b)/5/((WIN-5)*DT)}}
@@ -164,8 +166,8 @@ let A=0,Fa=Math.PI,K=.2;
 function pose(f,p,col,vx){const show=f.post!="ABSENT";parts.forEach(m=>m.visible=show);if(!show)return;
  const Hm=p.H,g=cl(Math.sqrt(PRM.kg/(Hm*Hm)/22),.7,1.7),gw=1+(g-1)*.75,T=.29*Hm,L0=.49*Hm,h=f.h/1000,u=cl((p.stand-f.h)/(p.stand-p.lie),0,1.2),age=AGE(PRM.age);
  const tg=f.post=="LIE"?90:cl((u-.45)/.55,0,1)*90;A+=(tg-A)*K;const a=A*Math.PI/180;
- const hh=Math.max(.075*Hm*g,h-T*Math.cos(a)),x=f.d/100,z=f.post=="WALK"?(.12+.12*age.sway)*Math.sin(f.t*1.4):0,walk=f.post=="WALK",fl=f.post=="FALL";
- const heading=f.dir+(walk?.38*Math.sin(f.t*.55):0),ta=walk?heading:Fa;Fa+=(((ta-Fa+Math.PI*3)%(2*Math.PI))-Math.PI)*K;
+ const hh=Math.max(.075*Hm*g,h-T*Math.cos(a)),x=(f.x||0)/100,z=(f.depth||0)/100,walk=f.post=="WALK",fl=f.post=="FALL";
+ const heading=f.dir+(walk?.38*Math.sin(f.t*.55):0),ta=heading;Fa+=(((ta-Fa+Math.PI*3)%(2*Math.PI))-Math.PI)*K;
  const F=V3(Math.cos(Fa),0,Math.sin(Fa)),Dt=V3(Math.cos(heading),0,Math.sin(heading)),SF=V3(-F.z,0,F.x);
  const up=Dt.clone().multiplyScalar(Math.sin(a)).addScaledVector(Y,Math.cos(a)),hip=V3(x,hh,z),sh=hip.clone().addScaledVector(up,T);
  B(BD.pelvis,hip.clone().addScaledVector(up,.04*Hm),.1*Hm*gw,.07*Hm,.075*Hm*g,SF,up);
@@ -174,8 +176,9 @@ function pose(f,p,col,vx){const show=f.post!="ABSENT";parts.forEach(m=>m.visible
  const hc=sh.clone().addScaledVector(up,.115*Hm);B(BD.head,hc,.055*Hm,.075*Hm,.064*Hm,SF,up);
  B(BD.hair,hc.clone().addScaledVector(up,.01*Hm).addScaledVector(F,-.02*Hm),.056*Hm,.07*Hm,.066*Hm,SF,up);
  const ph=Math.PI*1.8*PRM.walk*age.walk*f.t,s2=cl(cl(1-hh/(L0+.04*Hm),0,1)*1.7,0,1),w=cl((A-50)/40,0,1);
+ const walkWave=Math.sin(ph),walkSide=Math.cos(ph),walkStride=walk?.12*Hm:0;
  [1,-1].forEach((sg,i)=>{const gp=ph+(sg>0?0:Math.PI),sw=walk?Math.sin(gp):0,off=SF.clone().multiplyScalar(sg*.09*Hm*gw),Hp=hip.clone().add(off);
-  const fo=Hp.clone().addScaledVector(F,(.55*L0*s2+.3*L0*sw)*(1-w)).addScaledVector(Dt,-.98*L0*w);fo.y=.04*Hm+(walk?.05*Hm*Math.max(0,Math.cos(gp)):0);
+  const fo=Hp.clone().addScaledVector(F,(.55*L0*s2+.3*L0*sw)*(1-w)).addScaledVector(Dt,-.98*L0*w).addScaledVector(Dt,walk?walkStride*sw:0).addScaledVector(SF,walk?sg*.025*Hm*walkSide:0);fo.y=.04*Hm+(walk?.035*Hm*Math.max(0,Math.cos(gp)):0);
   const k=knee(Hp,fo,F,L0);lim(BD.th[i],Hp,k.K,.058*Hm*Math.pow(g,.8));lim(BD.sl[i],k.K,k.F,.04*Hm*Math.pow(g,.6));
   J(BD.jk[i],k.K,.047*Hm*Math.pow(g,.6));J(BD.jh[i],Hp,.06*Hm*gw);B(BD.ft[i],k.F.clone().addScaledVector(F,.05*Hm),.035*Hm,.03*Hm,.075*Hm,SF,Y);
   const sp=sh.clone().addScaledVector(SF,sg*.12*Hm*gw).addScaledVector(up,-.02*Hm),spr=fl?1:.1+(walk?.05:0),swa=walk?-.55*sw:fl?.3:0;
@@ -228,8 +231,8 @@ function tele(i,f){const ft=i>=WIN-1?feat(fr,i):{m:0,s:0,drop:0},r=i>=WIN-1?rule
 
  $("seek").value=Math.round(i/(fr.length-1)*1000);drawChart()}
 function poseAt(c,i){const n=fr.length,i0=Math.min(Math.floor(c),n-1),i1=Math.min(i0+1,n-1),a=c-i0,f0=fr[i0],f1=fr[i1],L=(x,y)=>x+(y-x)*a,st=fsm[i0];
- const vx=fr[Math.min(i0+10,n-1)].dd-fr[Math.max(i0-10,0)].dd,h=L(f0.h,f1.h);
- pose({t:L(f0.t,f1.t),h,tof:h,d:L(f0.dd,f1.dd),post:f0.post,dir:f0.dir},pers,st=="ALERT"?0xdc2626:st=="PRE_ALARM"?0xf59e0b:0x3b82f6,vx)}
+ const h=L(f0.h,f1.h),x=L(f0.x||0,f1.x||0),depth=L(f0.depth||0,f1.depth||0),d=L(f0.dd,f1.dd),dir=f0.dir+(((f1.dir-f0.dir+Math.PI*3)%(2*Math.PI))-Math.PI)*a;
+ pose({t:L(f0.t,f1.t),h,tof:L(f0.tof,f1.tof),x,d,depth,post:f0.post,dir},pers,st=="ALERT"?0xdc2626:st=="PRE_ALARM"?0xf59e0b:0x3b82f6,0)}
 function ledUpd(now){const on=curSt=="PRE_ALARM"?Math.floor(now/250)%2:1,c=new THREE.Color(on?LEDC[curSt]:0x151515);
  leds.forEach(l=>l.material.color.copy(c));bulb.material.color.copy(c);pl.color.copy(c);pl.intensity=on?(curSt=="ALERT"?.9:.5):.05}
 function loop(now){const dt=Math.min((now-last)/1000,.1);last=now;K=1-Math.exp(-dt*12);

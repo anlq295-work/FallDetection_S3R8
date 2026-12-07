@@ -34,7 +34,7 @@ flowchart LR
 
     subgraph MCU["ESP32-S3 N16R8 (16MB Flash / 8MB PSRAM)"]
         BUF["Circular Buffer (40 mẫu / 2s)<br/>Octal PSRAM"]
-        AI["Edge AI Hybrid Engine<br/>(MLP 7→16→8→4 + Kinematic + Spatial)"]
+        AI["Edge AI Hybrid Engine<br/>(MLP 12→24→12→4 + Kinematic + Spatial)"]
         FSM["FSM 7 trạng thái<br/>+ WDT 10s + Hộp đen NVS"]
         LOCAL["WS2812B (24 LED) + Buzzer<br/>+ Smart Nightlight"]
         COMM["BLE GATT Server<br/>+ Wi-Fi Web Server (Port 80)<br/>+ OTA Manager"]
@@ -105,7 +105,7 @@ FallDetection_S3R8/
 │   ├── config.h                   # Pinout, ngưỡng động học, hằng số thời gian, enum FSM/AI
 │   ├── main.cpp                   # Setup/Loop, FSM 7 trạng thái, xử lý lệnh BLE/HTTP/Serial & retry SOS
 │   ├── sensors.h / sensors.cpp    # Driver VL53L1X, parser LD2410B auto-baud, PIR ISR, circular buffer PSRAM
-│   ├── edge_ai.h / edge_ai.cpp    # Mạng MLP (7-16-8-4) + chấm điểm động học/không gian (Hybrid Fusion)
+│   ├── edge_ai.h / edge_ai.cpp    # Mạng MLP (12-24-12-4) + chấm điểm động học/không gian (Hybrid Fusion)
 │   ├── model_data.h               # Dữ liệu tham chiếu mô hình INT8 (TFLM)
 │   ├── alert_system.h / .cpp      # Điều khiển WS2812B, Buzzer patterns, Nightlight, Wi-Fi, Telegram & SMS
 │   ├── ble_provision.h / .cpp     # BLE GATT Server (6 characteristics), NVS config & Hộp đen 5 sự kiện
@@ -172,21 +172,31 @@ FallDetection_S3R8/
 
 ## Thuật toán Edge AI & Máy trạng thái (FSM)
 
-### 7 đặc trưng đầu vào (cửa sổ trượt 2.0 giây)
+### 12 đặc trưng đầu vào (cửa sổ trượt 2.0 giây)
 1. `f[0]` – `maxMotion`: Đỉnh năng lượng chuyển động Radar LD2410 (`0–100`).
 2. `f[1]` – `maxStatic`: Đỉnh năng lượng tĩnh / hô hấp Radar LD2410 (`0–100`).
-3. `f[2..4]` – `tofHigh`, `tofMid`, `tofLow`: Cự ly đo ToF mới nhất (`mm`).
-4. `f[5]` – `dropRate`: Tốc độ sụt giảm chiều cao trung bình giữa 5 mẫu đầu và 5 mẫu cuối cửa sổ (`mm/s`).
+3. `f[2..4]` – `tofHigh`, `tofMid`, `tofLow`: Cự ly đo ToF ở 3 vùng SPAD Cao/Giữa/Thấp (`mm`).
+4. `f[5]` – `dropRate`: Tốc độ sụt giảm chiều cao trung bình cửa sổ 2.0s (`mm/s`).
 5. `f[6]` – `radarDist`: Khoảng cách tới mục tiêu từ Radar (`cm`).
+6. `f[7]` – `maxBurstDropRate`: Tốc độ sụt giảm chiều cao đỉnh trong cửa sổ con 0.5s (`mm/s`).
+7. `f[8]` – `postMotionMean`: Năng lượng chuyển động trung bình 0.5s cuối (`0–100`).
+8. `f[9]` – `postStaticMean`: Năng lượng tĩnh / hô hấp trung bình 0.5s cuối (`0–100`).
+9. `f[10]` – `radarGateSpread`: Số cổng radar hoạt động có năng lượng `>= 20` (`0–9`).
+10. `f[11]` – `heightDropDelta`: Tổng độ sụt giảm chiều cao trong cửa sổ 2.0s (`mm`).
 
 ### Công thức kết hợp lai (Hybrid Fusion)
-$$\text{finalFallConf} = 0.25 \times P_{\text{MLP}}(\text{FALL}) + 0.45 \times S_{\text{kinematic}} + 0.30 \times S_{\text{spatial}}$$
+$$\text{finalFallConf} = w_{\text{NN}} \times P_{\text{MLP}}(\text{FALL}) + (1 - w_{\text{NN}}) \times \left(0.60 \times S_{\text{kinematic}} + 0.40 \times S_{\text{spatial}}\right)$$
 
-- **Ngưỡng chính trong `src/config.h`:**
+Với cấu hình mặc định hiện tại trong `src/model_data.h` ($w_{\text{NN}} = \text{EDGE\_AI\_NN\_WEIGHT} = 0.40$):
+$$\text{finalFallConf} = 0.40 \times P_{\text{MLP}}(\text{FALL}) + 0.36 \times S_{\text{kinematic}} + 0.24 \times S_{\text{spatial}}$$
+
+*(Trọng số $w_{\text{NN}}$ được `scripts/train_edge_ai.py` tự động nâng từ `0.40` lên `0.45` khi có `>= 20` mẫu thật và `0.55` khi có `>= 100` mẫu thật).*
+
+- **Ngưỡng chính trong `src/config.h` & `src/model_data.h`:**
   - `FALL_VELOCITY_THRESH_MM_S = 550 mm/s` (`STRONG = 700 mm/s`)
   - `FALL_RADAR_MOTION_THRESH = 40/100` (`STRONG = 70/100`)
   - `FLOOR_HEIGHT_DEFAULT_MM = 450 mm` · `SIT_HEIGHT_MIN_MM = 480 mm` · `STAND_HEIGHT_MIN_MM = 900 mm`
-- Chỉ xác nhận `CLASS_FALL` khi `finalFallConf >= 0.62` **và** thỏa tối thiểu 2 dấu hiệu đồng thời: `(velTrig && impTrig)` hoặc `(strongVelocity && floorTrig)` hoặc `(strongImpact && floorTrig)`.
+- Chỉ xác nhận `CLASS_FALL` khi `finalFallConf >= adaptiveThr` (mặc định `EDGE_AI_FALL_CONF_THRESH = 0.62`, tự thích nghi trong biên `0.56–0.72` lưu NVS) **và** thỏa điều kiện bằng chứng (`fallEvidence`): `(velTrig && impTrig)` hoặc `(strongVelocity && floorTrig)` hoặc `(strongImpact && floorTrig)` hoặc `(aiFallProb >= 0.85 && (impTrig || floorTrig))`.
 
 ### Luồng chuyển trạng thái FSM
 
